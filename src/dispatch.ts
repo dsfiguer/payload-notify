@@ -77,7 +77,17 @@ const messagesForUser = async (args: {
   storedChoices: unknown
 }): Promise<PendingSend[]> => {
   const { input, loaded, notification, options, payload, policy, queued, storedChoices } = args
-  const isAdmin = await options.isAdmin(loaded.user)
+  let isAdmin: boolean
+  try {
+    isAdmin = await options.isAdmin(loaded.user)
+  } catch (error) {
+    payload.logger.error(
+      logLine(
+        `${notification.key}: isAdmin failed for user ${loaded.ref.id}: ${describeFailure(error, [])}. Skipping this user.`,
+      ),
+    )
+    return []
+  }
   const pending: PendingSend[] = []
   const addresses: string[] = []
   for (const channelKey of notification.channels) {

@@ -1,11 +1,13 @@
 import type { Payload, PayloadRequest } from 'payload'
 
-import { optionError } from './errors.js'
+import { optionError, rejectUnknownKeys } from './errors.js'
 import { queueTask } from './queue.js'
 import { toLooseRefs } from './refs.js'
 import { DISPATCH_TASK, requireResolvedOptions } from './state.js'
 import type { NotifyRecipients } from './types.js'
 import { jsonCopy } from './typing.js'
+
+const callKeys = ['data', 'to']
 
 export { readPreferences, writePreferences } from './preferences.js'
 
@@ -19,6 +21,9 @@ export const sendNotification = async (
   const options = requireResolvedOptions(payload, 'notify')
   if (options.disabled) {
     return
+  }
+  if (call) {
+    rejectUnknownKeys('notify', call, callKeys)
   }
   const notification = options.notifications.find((candidate) => candidate.key === key)
   if (notification?.kind !== 'call') {

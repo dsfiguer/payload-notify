@@ -44,6 +44,7 @@ export const PreferencesView = async ({
       params={params}
       payload={payload}
       permissions={permissions}
+      req={req}
       searchParams={searchParams}
       user={user}
       visibleEntities={visibleEntities}

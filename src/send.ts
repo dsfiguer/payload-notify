@@ -72,12 +72,12 @@ export const runSend = async (req: PayloadRequest, rawInput: unknown): Promise<S
   if (!input || !notification || !channel) {
     return skipped(req, 'the job names a notification or channel that is not configured')
   }
-  const user = await loadUser(req, input)
-  if (!user) {
-    return skipped(req, `${notification.key}: user ${input.user.id} is missing or in the trash`)
-  }
   const hidden: string[] = []
   try {
+    const user = await loadUser(req, input)
+    if (!user) {
+      return skipped(req, `${notification.key}: user ${input.user.id} is missing or in the trash`)
+    }
     const address = await channel.address(user)
     if (!isNonEmptyString(address)) {
       return skipped(

@@ -17,7 +17,7 @@ import {
   type PayloadNotifyOptions,
   type ResolvedPayloadNotifyOptions,
 } from './options.js'
-import { CUSTOM_KEY, PREFERENCES_SLUG, SETTINGS_SLUG } from './state.js'
+import { CUSTOM_KEY, DISPATCH_TASK, PREFERENCES_SLUG, SEND_TASK, SETTINGS_SLUG } from './state.js'
 import { notificationTasks } from './tasks.js'
 
 export { email, type EmailChannelOptions } from './channels/email.js'
@@ -111,6 +111,12 @@ const rejectSlugClashes = (config: Config): void => {
       )
     }
   }
+  const takenTasks = (config.jobs?.tasks ?? []).map(({ slug }) => slug)
+  for (const slug of [DISPATCH_TASK, SEND_TASK]) {
+    if (takenTasks.includes(slug)) {
+      throw optionError(slug, 'a job task with this slug already exists', 'Rename yours.')
+    }
+  }
 }
 
 export const payloadNotify =
@@ -139,6 +145,7 @@ export const payloadNotify =
           [PREFERENCES_VIEW_KEY]: {
             Component: PREFERENCES_VIEW_PATH,
             exact: true,
+            meta: { title: 'Notifications' },
             path: `/${options.adminRoute.slice(1)}`,
           },
         },

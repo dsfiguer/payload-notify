@@ -26,6 +26,8 @@ export type PreferencesFormProps = {
 
 type Choices = Record<string, Record<string, boolean>>
 
+type ChannelState = PreferencesFormNotification['channels'][string]
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -66,6 +68,63 @@ const choicesFromResponse = (response: unknown, fallback: Choices): Choices => {
   return next
 }
 
+/** The channel states of every notification in a preferences response. `undefined` when it is malformed. */
+const channelStatesOf = (
+  response: unknown,
+): Map<string, Record<string, ChannelState>> | undefined => {
+  if (!isRecord(response) || !Array.isArray(response.notifications)) {
+    return undefined
+  }
+  const found = new Map<string, Record<string, ChannelState>>()
+  for (const notification of response.notifications) {
+    if (!isRecord(notification) || typeof notification.key !== 'string') {
+      continue
+    }
+    const states: Record<string, ChannelState> = {}
+    if (isRecord(notification.channels)) {
+      for (const [channel, state] of Object.entries(notification.channels)) {
+        if (isRecord(state) && typeof state.enabled === 'boolean') {
+          states[channel] = { enabled: state.enabled, locked: state.locked === true }
+        }
+      }
+    }
+    found.set(notification.key, states)
+  }
+  return found
+}
+
+/**
+ * The server's view after it refused a change: notifications that are gone are dropped, and
+ * locked or enabled flags are replaced.
+ */
+const rowsFromServer = (
+  rows: PreferencesFormNotification[],
+  server: Map<string, Record<string, ChannelState>>,
+): PreferencesFormNotification[] =>
+  rows.flatMap((row) => {
+    const channels = server.get(row.key)
+    return channels ? [{ ...row, channels }] : []
+  })
+
+/** Keeps each edit that the server's rows still allow: the notification is offered, the channel is not locked. */
+const editsStillValid = (
+  before: Choices,
+  edited: Choices,
+  rows: PreferencesFormNotification[],
+): Choices => {
+  const next = choicesOf(rows)
+  for (const row of rows) {
+    for (const [channel, state] of Object.entries(row.channels)) {
+      const previous = before[row.key]?.[channel]
+      const value = edited[row.key]?.[channel]
+      if (!state.locked && previous !== undefined && value !== undefined && value !== previous) {
+        next[row.key] = { ...next[row.key], [channel]: value }
+      }
+    }
+  }
+  return next
+}
+
 const changesBetween = (saved: Choices, draft: Choices): Choices => {
   const changes: Choices = {}
   for (const [key, row] of Object.entries(draft)) {
@@ -99,6 +158,7 @@ export const PreferencesForm = ({
 }: PreferencesFormProps): ReactElement => {
   const { config } = useConfig()
   const { i18n } = useTranslation()
+  const [rows, setRows] = useState(notifications)
   const [saved, setSaved] = useState<Choices>(() => choicesOf(notifications))
   const [draft, setDraft] = useState<Choices>(() => choicesOf(notifications))
   const [isSaving, setIsSaving] = useState(false)
@@ -123,10 +183,34 @@ export const PreferencesForm = ({
     }))
   }
 
+  const preferencesURL = `${config.serverURL}${config.routes.api}/notify/preferences`
+
+  const reloadAfterRefusal = async (): Promise<void> => {
+    try {
+      const response = await fetch(preferencesURL, {
+        credentials: 'include',
+        headers: { 'Accept-Language': i18n.language },
+        method: 'GET',
+      })
+      const server = response.ok
+        ? channelStatesOf(await response.json().catch(() => undefined))
+        : undefined
+      if (!server) {
+        return
+      }
+      const nextRows = rowsFromServer(rows, server)
+      setRows(nextRows)
+      setSaved(choicesOf(nextRows))
+      setDraft(editsStillValid(saved, draft, nextRows))
+    } catch {
+      // The error toast already tells the user the save failed; the next save asks the server again.
+    }
+  }
+
   const save = async (): Promise<void> => {
     setIsSaving(true)
     try {
-      const response = await fetch(`${config.serverURL}${config.routes.api}/notify/preferences`, {
+      const response = await fetch(preferencesURL, {
         body: JSON.stringify(changes),
         credentials: 'include',
         headers: { 'Accept-Language': i18n.language, 'Content-Type': 'application/json' },
@@ -134,6 +218,9 @@ export const PreferencesForm = ({
       })
       const body: unknown = await response.json().catch(() => undefined)
       if (!response.ok) {
+        if (response.status === 400) {
+          await reloadAfterRefusal()
+        }
         toast.error(errorMessageOf(body))
         return
       }
@@ -172,7 +259,7 @@ export const PreferencesForm = ({
       <Gutter>
         <div className={styles.content}>
           <p className={styles.intro}>Choose what you receive and how.</p>
-          {notifications.length === 0 ? (
+          {rows.length === 0 ? (
             <p>There is nothing to choose from right now.</p>
           ) : (
             <div style={gridStyle}>
@@ -185,7 +272,7 @@ export const PreferencesForm = ({
                 ))}
               </div>
               <ul className={styles.list}>
-                {notifications.map((notification) => (
+                {rows.map((notification) => (
                   <li className={styles.row} key={notification.key}>
                     <div className={styles.info}>
                       <div className={styles.label}>{notification.label}</div>

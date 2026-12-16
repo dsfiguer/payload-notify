@@ -4,14 +4,25 @@ import { POLICY_FIELD_PATH } from './components/paths.js'
 import type { PolicyFieldProps } from './components/PolicyField.js'
 import type { ResolvedPayloadNotifyOptions } from './options.js'
 import { canBeAlways, validatePolicy } from './policy.js'
-import { PREFERENCES_SLUG, SETTINGS_SLUG } from './state.js'
+import { DISPATCH_TASK, PREFERENCES_SLUG, SEND_TASK, SETTINGS_SLUG } from './state.js'
 import { asCollectionSlugs } from './typing.js'
 
 const closed: Access = () => false
 
+const ownTaskSlugs = [DISPATCH_TASK, SEND_TASK]
+
+/**
+ * Without its own read access (Payload 3.49), the collection is readable by any logged-in user,
+ * and the schedule-publish drawer lists jobs over REST. So reading stays open for jobs that are
+ * not this plugin's. A workflow job has no `taskSlug`, and `not_in` drops null in SQL, so those
+ * are matched with `exists: false`.
+ */
+const readOtherJobs: Access = ({ req: { user } }) =>
+  user ? { or: [{ taskSlug: { exists: false } }, { taskSlug: { not_in: ownTaskSlugs } }] } : false
+
 /**
  * Payload 3.96 closes `payload-jobs` to the API itself. At 3.49 the collection has no access, so any
- * logged-in user could read queued messages and create jobs. Payload's runner and `jobs.queue` do
+ * logged-in user could create jobs and read queued messages. Payload's runner and `jobs.queue` do
  * not use this access.
  */
 export const closeJobsCollection = (collection: CollectionConfig): CollectionConfig => ({
@@ -20,7 +31,7 @@ export const closeJobsCollection = (collection: CollectionConfig): CollectionCon
     ...collection.access,
     create: closed,
     delete: closed,
-    read: closed,
+    read: collection.access?.read ?? readOtherJobs,
     update: closed,
   },
 })

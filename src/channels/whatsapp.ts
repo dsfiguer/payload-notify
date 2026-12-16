@@ -26,7 +26,7 @@ export type WhatsappChannelOptions = {
   phoneNumberId: WhatsappCredential
   /**
    * The recipient's phone number. Spaces, dashes, dots and parentheses are removed. It must then
-   * be an international number such as `+14155550123`.
+   * start with `+` or `00` and the country code, such as `+14155550123`. Other numbers are not sent.
    */
   phone: (user: TypedUser) => ChannelAddress | Promise<ChannelAddress>
 }
@@ -35,19 +35,20 @@ const DEFAULT_API_VERSION = 'v25.0'
 const REQUEST_TIMEOUT_MILLISECONDS = 15_000
 const optionNames = ['accessToken', 'apiVersion', 'phone', 'phoneNumberId']
 const apiVersionPattern = /^v\d+\.\d+$/
-const internationalPhonePattern = /^\+?[1-9]\d{7,14}$/
+const internationalPhonePattern = /^(?:\+|00)([1-9]\d{7,14})$/
 
 const isTemporaryStatus = (status: number): boolean =>
   status === 401 || status === 408 || status === 429 || status >= 500
 
 const normalizePhone = (phone: string): string => {
   const stripped = phone.replace(/[\s\-.()]/g, '')
-  if (!internationalPhonePattern.test(stripped)) {
+  const digits = internationalPhonePattern.exec(stripped)?.[1]
+  if (digits === undefined) {
     throw new PermanentDeliveryError(
-      'the phone number is not an international number: use an optional +, then 8 to 15 digits not starting with 0',
+      'the phone number has no country code or is not a valid number: include the country code, starting with + or 00',
     )
   }
-  return stripped.replace('+', '')
+  return digits
 }
 
 const resolveCredential = async (

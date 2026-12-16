@@ -57,6 +57,7 @@ export const PolicyField = ({
   const { errorMessage, setValue, showError, value } = useField<unknown>({ path })
   const { i18n } = useTranslation()
   const explanationId = useId()
+  const groupName = useId()
   const stored = isRecord(value) ? value : {}
   const names = new Map(
     notifications.map((row) => [
@@ -102,17 +103,22 @@ export const PolicyField = ({
                     const isActive = current === option.value
                     const isUnavailable = option.value === 'always' && !row.alwaysAvailable
                     return (
-                      <button
-                        aria-describedby={isUnavailable ? explanationId : undefined}
-                        aria-pressed={isActive}
+                      <label
                         className={`${styles.option} ${isActive ? styles.active : ''} ${isUnavailable ? styles.unavailable : ''}`}
-                        disabled={Boolean(readOnly) || isUnavailable}
                         key={option.value}
-                        onClick={() => choose(row, option.value)}
-                        type="button"
                       >
+                        <input
+                          aria-describedby={isUnavailable ? explanationId : undefined}
+                          checked={isActive}
+                          className={styles.input}
+                          disabled={Boolean(readOnly) || isUnavailable}
+                          name={`${groupName}-${row.key}`}
+                          onChange={() => choose(row, option.value)}
+                          type="radio"
+                          value={option.value}
+                        />
                         {option.label}
-                      </button>
+                      </label>
                     )
                   })}
                 </div>

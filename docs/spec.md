@@ -94,7 +94,7 @@ A user is given as an id, a user document, `{ relationTo, value }`, or a list of
 
 Built-in channels:
 - `email({ address? })`. `address` defaults to `user.email`. Message: `{ subject, html?, text?, from?, replyTo? }`, at least one of `html` and `text`. Sent with `payload.sendEmail`.
-- `whatsapp({ phoneNumberId, accessToken, phone, apiVersion? })`. `phoneNumberId` and `accessToken` take a value or `(payload) => value`, sync or async. Message: `{ template, language, variables?, components? }` or `{ text }`. `variables` is a list, or an object for named variables. `components` is passed to Meta unchanged, for headers and buttons.
+- `whatsapp({ phoneNumberId, accessToken, phone, apiVersion? })`. `phoneNumberId` and `accessToken` take a value or `(payload) => value`, sync or async. Message: `{ template, language, variables?, components? }` or `{ text }`. `variables` is a list, or an object for named variables. `components` is passed to Meta unchanged, for headers and buttons. The phone number must include the country code, starting with `+` or `00`; anything else is not sent, because Meta would read the first digits as a country code and message a stranger.
 - `defineChannel({ key, label, address, send })` makes a new channel. Adding its message type to the exported `ChannelMessages` interface types it in `messages`.
 
 `html` is an exported template tag that escapes inserted values.
@@ -112,12 +112,12 @@ Unknown keys are rejected at every level, with a "Did you mean" hint when one is
 - An admin view at `adminRoute` and a "Notifications" nav link, for users who can open the admin.
 - Endpoints `GET` and `PATCH /api/notify/preferences`.
 - `jobs.access.run` set to "any logged-in user", only when the host has not set it. Payload 3.49 leaves that endpoint open to anyone.
-- API access to the `payload-jobs` collection closed, as Payload 3.96 does itself. At 3.49 any logged-in user could read queued messages and create jobs. The host's `jobs.jobsCollectionOverrides` runs after this and can change it.
+- API access to the `payload-jobs` collection closed, as Payload 3.96 does itself. At 3.49 any logged-in user could read queued messages and create jobs. Where Payload leaves reading open, it stays open for jobs that are not this plugin's, because the schedule-publish drawer needs it. The host's `jobs.jobsCollectionOverrides` runs after this and can change it.
 
 ### Events
 - `created`, `updated`: a create or update. Draft saves do not count unless `drafts: true`; otherwise autosave would send one per keystroke pause.
 - `published`: the status becomes published, on create or update. Publishing again after a draft edit counts.
-- `deleted`: a permanent delete, or a move to the trash. Permanently deleting something already in the trash does not fire again, and a move to the trash is not `updated`.
+- `deleted`: a permanent delete, or a move to the trash. Permanently deleting something already in the trash does not fire again, and a move to the trash is not `updated`. Restoring from the trash fires nothing.
 - One save queues a notification at most once, even when several of its events match.
 - `context: { skipNotifications: true }` on a Local API call fires nothing. For seeds and imports.
 
@@ -177,14 +177,17 @@ Config, thrown at startup:
 - `userCollections: no auth collection named "<slug>". Auth collections: <list>.`
 - `userCollections: the config has no auth collection. Add one with auth: true.`
 - `adminRoute: received <value>. Pass a path that starts with "/".`
+- `adminRoute: "<route>" is already used by the admin. Choose another path.`
 - `adminGroup: received <value>. Pass a non-empty string.`
 - `queue: received <value>. Pass a non-empty string.`
 - `retries: received <value>. Pass a whole number, 0 or more.`
 - `<path>.<key>: unknown key. Did you mean "<key>"? Valid keys: <list>.`
 - `payloadNotify: registered more than once. Add it to plugins once.`
 - `<slug>: a collection or global with this slug already exists. Rename yours.`
+- `<slug>: a job task with this slug already exists. Rename yours.`
 
 Runtime:
+- `notify.<key>: unknown key. Did you mean "<key>"? Valid keys: data, to.` (thrown)
 - `notify: unknown notification "<key>". Declared with onCall: <list>.` (thrown)
 - `notify: "<key>" has no recipients. Pass to, or set it in the definition.` (thrown)
 - `notify: the plugin is not in this Payload config. Add payloadNotify() to plugins.` (thrown)

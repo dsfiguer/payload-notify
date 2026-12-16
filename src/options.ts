@@ -552,6 +552,55 @@ const validateUserCollections = (
   return input.filter((slug): slug is string => typeof slug === 'string')
 }
 
+const reservedAdminPaths = [
+  '/account',
+  '/collections',
+  '/create-first-user',
+  '/forgot',
+  '/globals',
+  '/inactivity',
+  '/login',
+  '/logout',
+  '/reset',
+  '/unauthorized',
+  '/verify',
+]
+
+const trimTrailingSlashes = (route: string): string => route.replace(/\/+$/, '')
+
+/** The paths Payload's admin already serves: its own, the customised ones and custom views. */
+const takenAdminPaths = (config: Config): string[] => {
+  const customised: string[] = Object.values(config.admin?.routes ?? {})
+  const views = Object.values(config.admin?.components?.views ?? {}).flatMap((view) =>
+    isPlainObject(view) && typeof view.path === 'string' ? [view.path] : [],
+  )
+  return [...reservedAdminPaths, ...customised, ...views].map(trimTrailingSlashes)
+}
+
+const validateAdminRoute = (adminRoute: unknown, config: Config): string => {
+  if (typeof adminRoute !== 'string' || !adminRoute.startsWith('/')) {
+    throw optionError(
+      'adminRoute',
+      `received ${describeReceived(adminRoute)}`,
+      'Pass a path that starts with "/".',
+    )
+  }
+  const route = trimTrailingSlashes(adminRoute)
+  const isTaken =
+    route === '' ||
+    takenAdminPaths(config).some(
+      (taken) => taken !== '' && (route === taken || route.startsWith(`${taken}/`)),
+    )
+  if (isTaken) {
+    throw optionError(
+      'adminRoute',
+      `"${adminRoute}" is already used by the admin`,
+      'Choose another path.',
+    )
+  }
+  return adminRoute
+}
+
 const validateNonEmptyString = (name: string, value: unknown, fallback: string): string => {
   if (value === undefined) {
     return fallback
@@ -609,14 +658,10 @@ export const resolveOptions = (
   const authSlugs = collections.filter(({ auth }) => auth).map(({ slug }) => slug)
   const userCollections = validateUserCollections(input.userCollections, config, authSlugs)
 
-  const { adminRoute = defaults.adminRoute } = input
-  if (typeof adminRoute !== 'string' || !adminRoute.startsWith('/')) {
-    throw optionError(
-      'adminRoute',
-      `received ${describeReceived(adminRoute)}`,
-      'Pass a path that starts with "/".',
-    )
-  }
+  const adminRoute = validateAdminRoute(
+    input.adminRoute === undefined ? defaults.adminRoute : input.adminRoute,
+    config,
+  )
   const adminGroup = validateNonEmptyString('adminGroup', input.adminGroup, defaults.adminGroup)
   const queue = validateNonEmptyString('queue', input.queue, defaults.queue)
   const { retries = defaults.retries } = input

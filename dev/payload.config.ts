@@ -12,6 +12,7 @@ import {
 } from '@dsfiguer/payload-notify'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import type { FieldAccess } from 'payload'
 import { buildConfig } from 'payload'
 import sharp from 'sharp'
 
@@ -88,6 +89,8 @@ const notifications = defineNotifications({
   }),
 })
 
+const adminsOnly: FieldAccess = ({ req: { user } }) => user?.role === 'admin'
+
 const mailpitAdapter = () =>
   nodemailerAdapter({
     defaultFromAddress: 'dev@payloadcms.com',
@@ -126,10 +129,19 @@ export default buildConfig({
       slug: 'users',
       admin: { useAsTitle: 'email' },
       auth: true,
+      hooks: {
+        afterLogin: [
+          async ({ req, user }) => {
+            const device = req.headers.get('user-agent') ?? 'an unknown device'
+            await notifications.notify(req, 'newLogin', { data: { device }, to: user })
+          },
+        ],
+      },
       fields: [
         {
           name: 'role',
           type: 'select',
+          access: { create: adminsOnly, update: adminsOnly },
           defaultValue: 'customer',
           options: ['admin', 'customer'],
           required: true,

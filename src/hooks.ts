@@ -35,6 +35,9 @@ const eventsOfSave = (
   if (doc.deletedAt) {
     return previousDoc?.deletedAt ? [] : [{ draft: false, event: 'deleted' }]
   }
+  if (previousDoc?.deletedAt) {
+    return []
+  }
   const events: FiredEvent[] = [
     { draft: doc._status === 'draft', event: operation === 'create' ? 'created' : 'updated' },
   ]
