@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { payloadNotify } from '@dsfiguer/payload-notify'
+import { defineNotifications, onCall, payloadNotify } from '@dsfiguer/payload-notify'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { buildConfig } from 'payload'
@@ -15,6 +15,15 @@ import { seed } from './seed.js'
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 process.env.ROOT_DIR ??= dirname
+
+const notifications = defineNotifications({
+  devPing: onCall<{ note: string }>({
+    label: 'Dev ping',
+    messages: {
+      email: ({ data }) => ({ subject: 'Dev ping', text: data.note }),
+    },
+  }),
+})
 
 const mailpitAdapter = () =>
   nodemailerAdapter({
@@ -50,9 +59,8 @@ export default buildConfig({
   },
   plugins: [
     payloadNotify({
-      collections: {
-        posts: true,
-      },
+      isAdmin: () => true,
+      notifications,
     }),
   ],
   secret: process.env.PAYLOAD_SECRET || 'test-secret_key',
