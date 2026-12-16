@@ -1,6 +1,18 @@
-import type { Config } from 'payload'
+import type { CollectionConfig, Config } from 'payload'
 
-import { resolveOptions, type PayloadNotifyOptions } from './options.js'
+import { closeJobsCollection, preferencesCollection, settingsGlobal } from './collections.js'
+import { preferencesEndpoints } from './endpoints.js'
+import { optionError } from './errors.js'
+import { afterChangeHook, afterDeleteHook } from './hooks.js'
+import { logLine } from './log.js'
+import {
+  payloadDefaultUsers,
+  resolveOptions,
+  type PayloadNotifyOptions,
+  type ResolvedPayloadNotifyOptions,
+} from './options.js'
+import { CUSTOM_KEY, PREFERENCES_SLUG, SETTINGS_SLUG } from './state.js'
+import { notificationTasks } from './tasks.js'
 
 export { email, type EmailChannelOptions } from './channels/email.js'
 export { defineChannel, type ChannelDefinition } from './channels/define.js'
@@ -50,9 +62,109 @@ export type {
 } from './types.js'
 export type { PayloadNotifyOptions }
 
+const withHooks = (
+  options: ResolvedPayloadNotifyOptions,
+  collection: CollectionConfig,
+): CollectionConfig => {
+  const { slug } = collection
+  const isWatched = options.notifications.some(
+    (notification) => notification.kind === 'document' && notification.collection === slug,
+  )
+  const isUserCollection = options.userCollections.includes(slug)
+  if (!isWatched && !isUserCollection) {
+    return collection
+  }
+  return {
+    ...collection,
+    hooks: {
+      ...collection.hooks,
+      ...(isWatched
+        ? {
+            afterChange: [...(collection.hooks?.afterChange ?? []), afterChangeHook(options, slug)],
+          }
+        : {}),
+      afterDelete: [
+        ...(collection.hooks?.afterDelete ?? []),
+        afterDeleteHook(options, slug, isUserCollection),
+      ],
+    },
+  }
+}
+
+const rejectSlugClashes = (config: Config): void => {
+  const taken = [
+    ...(config.collections ?? []).map(({ slug }) => slug),
+    ...(config.globals ?? []).map(({ slug }) => slug),
+  ]
+  for (const slug of [PREFERENCES_SLUG, SETTINGS_SLUG]) {
+    if (taken.includes(slug)) {
+      throw optionError(
+        slug,
+        'a collection or global with this slug already exists',
+        'Rename yours.',
+      )
+    }
+  }
+}
+
 export const payloadNotify =
   (input: PayloadNotifyOptions) =>
   (config: Config): Config => {
-    resolveOptions(input, config)
-    return { ...config }
+    if (config.custom?.[CUSTOM_KEY] !== undefined) {
+      throw optionError('payloadNotify', 'registered more than once', 'Add it to plugins once.')
+    }
+    const options = resolveOptions(input, config)
+    rejectSlugClashes(config)
+
+    // Payload adds "users" only after plugins run, so it is registered here to get its hooks.
+    const defaultUsers = payloadDefaultUsers(config)
+    const collections = [
+      ...(config.collections ?? []),
+      ...(defaultUsers ? [defaultUsers] : []),
+    ].map((collection) => withHooks(options, collection))
+
+    return {
+      ...config,
+      collections: [...collections, preferencesCollection(options)],
+      custom: { ...config.custom, [CUSTOM_KEY]: options },
+      endpoints: [...(config.endpoints ?? []), ...preferencesEndpoints(options)],
+      globals: [...(config.globals ?? []), settingsGlobal(options)],
+      jobs: {
+        ...config.jobs,
+        jobsCollectionOverrides: ({ defaultJobsCollection }) => {
+          const closedCollection = closeJobsCollection(defaultJobsCollection)
+          return config.jobs?.jobsCollectionOverrides
+            ? config.jobs.jobsCollectionOverrides({ defaultJobsCollection: closedCollection })
+            : closedCollection
+        },
+        access: {
+          ...config.jobs?.access,
+          ...(config.jobs?.access?.run ? {} : { run: ({ req }) => Boolean(req.user) }),
+        },
+        tasks: [...(config.jobs?.tasks ?? []), ...notificationTasks()],
+      },
+      onInit: async (payload) => {
+        await config.onInit?.(payload)
+        if (options.disabled) {
+          return
+        }
+        if (
+          options.channels.some(({ key }) => key === 'email') &&
+          payload.email.name === 'console'
+        ) {
+          payload.logger.warn(
+            logLine(
+              'channels.email: Payload has no email adapter, so emails are only logged. Set email in the Payload config.',
+            ),
+          )
+        }
+        if (!payload.config.jobs.autoRun) {
+          payload.logger.info(
+            logLine(
+              `jobs: autoRun is not set. Notifications wait until something runs the "${options.queue}" queue.`,
+            ),
+          )
+        }
+      },
+    }
   }

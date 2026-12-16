@@ -219,6 +219,13 @@ const validateRecipients = (
     throw optionError(`${path}.where`, 'is required', 'Pass a Payload where query.')
   }
   const { collection, where } = value
+  if (collection === undefined && userCollections.length > 1) {
+    throw optionError(
+      `${path}.collection`,
+      'is required because there are several user collections',
+      `Use one of: ${userCollections.join(', ')}.`,
+    )
+  }
   if (collection !== undefined) {
     if (typeof collection !== 'string' || !userCollections.includes(collection)) {
       throw optionError(

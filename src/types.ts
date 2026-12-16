@@ -190,7 +190,8 @@ export type CallNotification<Data = undefined, HasTo extends boolean = boolean> 
     : { to?: undefined })
 
 /** What `defineNotifications` accepts for one notification. */
-export type NotificationDefinition = CallNotification<never> | DocumentNotification<never>
+// oxlint-disable-next-line typescript/no-explicit-any
+export type NotificationDefinition = CallNotification<never> | DocumentNotification<any>
 
 export type NotificationDefinitions = Record<string, NotificationDefinition>
 

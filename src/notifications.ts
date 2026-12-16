@@ -44,8 +44,7 @@ export const defineNotifications = <const Declaration extends NotificationDefini
 ): Notifications<Declaration> => ({
   brand: NOTIFICATIONS_BRAND,
   definitions: declaration,
-  getPreferences: (payload, user) => readPreferences(declaration, payload, user),
-  notify: (reqOrPayload, key, ...call) => sendNotification(declaration, reqOrPayload, key, call[0]),
-  updatePreferences: (payload, user, changes) =>
-    writePreferences(declaration, payload, user, changes),
+  getPreferences: (payload, user) => readPreferences(payload, user),
+  notify: (reqOrPayload, key, ...call) => sendNotification(reqOrPayload, key, call[0]),
+  updatePreferences: (payload, user, changes) => writePreferences(payload, user, changes),
 })

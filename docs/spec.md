@@ -112,6 +112,7 @@ Unknown keys are rejected at every level, with a "Did you mean" hint when one is
 - An admin view at `adminRoute` and a "Notifications" nav link, for users who can open the admin.
 - Endpoints `GET` and `PATCH /api/notify/preferences`.
 - `jobs.access.run` set to "any logged-in user", only when the host has not set it. Payload 3.49 leaves that endpoint open to anyone.
+- API access to the `payload-jobs` collection closed, as Payload 3.96 does itself. At 3.49 any logged-in user could read queued messages and create jobs. The host's `jobs.jobsCollectionOverrides` runs after this and can change it.
 
 ### Events
 - `created`, `updated`: a create or update. Draft saves do not count unless `drafts: true`; otherwise autosave would send one per keystroke pause.
@@ -124,6 +125,8 @@ Unknown keys are rejected at every level, with a "Did you mean" hint when one is
 1. The hook checks event and `when`, then queues `notifyDispatch` with a JSON copy of the document, in the same transaction. A save that rolls back sends nothing. The message describes the document as it was saved.
 2. `notifyDispatch` resolves `to`, removes duplicates, reads policy and preferences, builds the messages, and queues one `notifySend` per user and channel. If one user's message function throws, that user is logged and skipped; the rest go out.
 3. `notifySend` sends. Network errors, timeouts (15 seconds), 401, 408, 429 and 5xx are retried. Other failures are logged with the reason and not retried.
+- A retry is a new delayed job with the attempt number, not a thrown error: Payload logs the whole job, message included, when a task throws. A retried `notifyDispatch` carries the users already queued, so they are not messaged twice.
+- `to` and the message functions get the JSON copy of the document, so dates are strings. `when` gets the live document.
 - `notify(reqOrPayload, key, { to?, data })` starts at step 1. With `req` it joins that request's transaction.
 - A `when` that throws is logged and the notification is not sent. It never fails the save.
 - Delivery is at least once: a crash between a send and its record can repeat a message.
@@ -142,7 +145,7 @@ For each user and channel, in order:
 
 ### Preferences API
 - `GET` returns the logged-in user's channels (with `available`) and notifications (with `enabled` and `locked` per channel). Notifications that are off for the user are left out.
-- `PATCH` takes `{ orderPaid: { whatsapp: true } }`, saves only what is sent, and returns the same shape as `GET`. All or nothing.
+- `PATCH` takes `{ orderPaid: { whatsapp: true } }`, saves only what is sent, and returns the same shape as `GET`. All or nothing. `true` for a locked channel is accepted.
 - Only the logged-in user's own preferences. 401 without a user, or with a user from a collection not in `userCollections`.
 - `notifications.getPreferences(payload, user)` and `notifications.updatePreferences(payload, user, changes)` do the same from server code.
 
@@ -166,6 +169,7 @@ Config, thrown at startup:
 - `notifications.<key>.event: received <value>. Use "created", "updated", "published" or "deleted".`
 - `notifications.<key>.event: "published" needs drafts. Turn on versions.drafts in "<slug>" or use another event.`
 - `notifications.<key>.to: is required. Pass a function that returns users, or { where }.`
+- `notifications.<key>.to.collection: is required because there are several user collections. Use one of: <list>.`
 - `isAdmin: is required. Pass a function that returns true for admins.`
 - `channels: has no channels. Add email() or another channel.`
 - `channels: two channels are named "<key>". Keep one.`
@@ -195,6 +199,13 @@ Preferences API, 400 with `{ errors: [{ message }] }`:
 - `"<key>" has no <channel> option.`
 - `"<key>" by <channel> is always on.`
 - `"<key>.<channel>" must be true or false.`
+- `"<key>" must be an object like { email: true }.`
+- `Send a JSON object like { "orderPaid": { "whatsapp": true } }.`
+
+Notification settings, on save:
+- `Unknown notification "<key>". Known: <list>.`
+- `"<key>": received <value>. Use "off", "choice", "always".`
+- `"<key>": "always" needs a channel that is on by default.`
 
 ## 5. Payload floor
 `>=3.49.0 <4`. Job tasks, `payload.jobs.queue` with `req`, custom views and `afterNavLinks` all exist at 3.49.0 (payload-researcher, 2026-12-15).

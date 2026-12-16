@@ -22,7 +22,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [{ slug: 'posts', fields: [] }],
+  collections: [{ slug: 'posts', access: { read: () => true }, fields: [] }],
   db: sqliteAdapter({
     client: { url: process.env.DATABASE_URI || process.env.DATABASE_URL || 'file:./fresh.db' },
   }),
