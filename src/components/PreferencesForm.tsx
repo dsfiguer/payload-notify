@@ -314,7 +314,7 @@ export const PreferencesForm = ({
                                 ) : null}
                               </>
                             ) : (
-                              <span className={styles.note}>Not offered</span>
+                              <span className={styles.note}>Not available</span>
                             )}
                           </div>
                         </div>
