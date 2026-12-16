@@ -37,68 +37,9 @@
   color: var(--theme-elevation-500);
 }
 
-.group {
-  border: 0;
-  margin: 0;
-  max-width: 100%;
-  min-width: 0;
-  padding: 0;
-}
-
-.legend {
-  block-size: 1px;
-  clip-path: inset(50%);
-  inline-size: 1px;
-  overflow: hidden;
-  position: absolute;
-  white-space: nowrap;
-}
-
-.options {
-  border: 1px solid var(--theme-elevation-150);
-  border-radius: var(--style-radius-s);
-  display: flex;
-  max-width: 100%;
-  overflow: hidden;
-}
-
-.option {
-  align-items: center;
-  background: var(--theme-input-bg);
-  color: var(--theme-text);
-  cursor: pointer;
-  display: flex;
-  font: inherit;
-  min-height: 44px;
-  padding: 0 var(--base);
-  position: relative;
-}
-
-.input {
-  block-size: 1px;
-  inline-size: 1px;
-  margin: 0;
-  opacity: 0;
-  position: absolute;
-}
-
-.option:has(.input:focus-visible) {
-  outline: var(--accessibility-outline, 2px solid var(--theme-text));
-  outline-offset: -2px;
-}
-
-.option:has(.input:disabled) {
-  cursor: not-allowed;
-}
-
-.active {
-  background: var(--theme-elevation-800);
-  color: var(--theme-bg);
-}
-
-.unavailable {
-  color: var(--theme-elevation-500);
-  text-decoration: line-through;
+.select {
+  flex: 0 1 220px;
+  min-width: 180px;
 }
 
 .explanation {

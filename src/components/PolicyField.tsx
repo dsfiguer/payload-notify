@@ -1,5 +1,5 @@
 'use client'
-import { useField, useTranslation } from '@payloadcms/ui'
+import { ReactSelect, useField, useTranslation } from '@payloadcms/ui'
 import type { JSONFieldClientProps } from 'payload'
 import type { ReactElement } from 'react'
 import { useId } from 'react'
@@ -56,8 +56,7 @@ export const PolicyField = ({
 }: JSONFieldClientProps & PolicyFieldProps): ReactElement => {
   const { errorMessage, setValue, showError, value } = useField<unknown>({ path })
   const { i18n } = useTranslation()
-  const explanationId = useId()
-  const groupName = useId()
+  const selectId = useId()
   const stored = isRecord(value) ? value : {}
   const names = new Map(
     notifications.map((row) => [
@@ -90,45 +89,38 @@ export const PolicyField = ({
         {notifications.map((row) => {
           const label = names.get(row.key) ?? row.key
           const current = effectivePolicyOf(row, stored)
+          const inputId = `${selectId}-${row.key}`
+          const available = options.filter(
+            ({ value: policy }) => policy !== 'always' || row.alwaysAvailable,
+          )
           return (
             <li className={styles.row} key={row.key}>
               <div className={styles.info}>
-                <div className={styles.label}>{label}</div>
+                <label className={styles.label} htmlFor={inputId}>
+                  {label}
+                </label>
                 <div className={styles.channels}>{joinNames(row.channelLabels)}</div>
               </div>
-              <fieldset className={styles.group}>
-                <legend className={styles.legend}>{label}</legend>
-                <div className={styles.options}>
-                  {options.map((option) => {
-                    const isActive = current === option.value
-                    const isUnavailable = option.value === 'always' && !row.alwaysAvailable
-                    return (
-                      <label
-                        className={`${styles.option} ${isActive ? styles.active : ''} ${isUnavailable ? styles.unavailable : ''}`}
-                        key={option.value}
-                      >
-                        <input
-                          aria-describedby={isUnavailable ? explanationId : undefined}
-                          checked={isActive}
-                          className={styles.input}
-                          disabled={Boolean(readOnly) || isUnavailable}
-                          name={`${groupName}-${row.key}`}
-                          onChange={() => choose(row, option.value)}
-                          type="radio"
-                          value={option.value}
-                        />
-                        {option.label}
-                      </label>
-                    )
-                  })}
-                </div>
-              </fieldset>
+              <ReactSelect
+                className={styles.select}
+                disabled={Boolean(readOnly)}
+                inputId={inputId}
+                isClearable={false}
+                isSearchable={false}
+                onChange={(selected) => {
+                  if (!Array.isArray(selected) && isPolicy(selected?.value)) {
+                    choose(row, selected.value)
+                  }
+                }}
+                options={available}
+                value={available.find(({ value: policy }) => policy === current)}
+              />
             </li>
           )
         })}
       </ul>
       {withoutAlways.length > 0 ? (
-        <p className={styles.explanation} id={explanationId}>
+        <p className={styles.explanation}>
           Always on keeps a notification on for the channels that are on by default.{' '}
           {joinNames(withoutAlways)} {withoutAlways.length === 1 ? 'has' : 'have'} none, so{' '}
           {withoutAlways.length === 1 ? 'it' : 'they'} cannot be always on.
