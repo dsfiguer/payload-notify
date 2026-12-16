@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": ["dev/app/(payload)/**", "dev/payload-types.ts", "pnpm-lock.yaml"],
+  "printWidth": 100,
+  "semi": false,
+  "singleQuote": true,
+  "sortImports": true,
+  "trailingComma": "all"
+}

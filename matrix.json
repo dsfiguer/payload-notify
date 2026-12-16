@@ -1,0 +1,11 @@
+{
+  "versions": [
+    { "payload": "3.49.0", "next": "15.3.2", "react": "19.1.0" },
+    { "payload": "3.65.0", "next": "15.4.7", "react": "19.1.0" },
+    { "payload": "3.73.0", "next": "15.4.10", "react": "19.2.1" },
+    { "payload": "3.83.0", "next": "16.2.3", "react": "19.2.4" },
+    { "payload": "3.90.0", "next": "16.3.3", "react": "19.2.6" },
+    { "payload": "3.96.0", "next": "16.4.6", "react": "19.2.9" }
+  ],
+  "experimental": [{ "payload": "4.0.0-beta.14", "next": "16.5.0", "react": "19.3.1" }]
+}
