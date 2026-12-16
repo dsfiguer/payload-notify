@@ -2,7 +2,7 @@ import type { CollectionConfig, Config } from 'payload'
 
 import { closeJobsCollection, preferencesCollection, settingsGlobal } from './collections.js'
 import {
-  NAV_LINK_PATH,
+  NAV_GROUP_PATH,
   POLICY_FIELD_PATH,
   PREFERENCES_VIEW_KEY,
   PREFERENCES_VIEW_PATH,
@@ -139,7 +139,7 @@ export const payloadNotify =
       ...config.admin,
       components: {
         ...config.admin?.components,
-        afterNavLinks: [...(config.admin?.components?.afterNavLinks ?? []), NAV_LINK_PATH],
+        afterNavLinks: [...(config.admin?.components?.afterNavLinks ?? []), NAV_GROUP_PATH],
         views: {
           ...config.admin?.components?.views,
           [PREFERENCES_VIEW_KEY]: {
@@ -152,7 +152,7 @@ export const payloadNotify =
       },
       dependencies: {
         ...config.admin?.dependencies,
-        [NAV_LINK_PATH]: { path: NAV_LINK_PATH, type: 'component' },
+        [NAV_GROUP_PATH]: { path: NAV_GROUP_PATH, type: 'component' },
         [POLICY_FIELD_PATH]: { path: POLICY_FIELD_PATH, type: 'component' },
         [PREFERENCES_VIEW_PATH]: { path: PREFERENCES_VIEW_PATH, type: 'component' },
       },

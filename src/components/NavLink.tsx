@@ -6,13 +6,15 @@ import type { ReactElement } from 'react'
 import { pathUnderAdmin } from './adminPaths.js'
 
 export type NavLinkProps = {
-  /** The plugin's `adminRoute`. */
+  id: string
+  label: string
+  /** Path under Payload's admin route. */
   route: string
 }
 
 const baseClass = 'nav'
 
-export const NavLink = ({ route }: NavLinkProps): ReactElement => {
+export const NavLink = ({ id, label, route }: NavLinkProps): ReactElement => {
   const pathname = usePathname()
   const { config } = useConfig()
   const href = pathUnderAdmin(config.routes.admin, route)
@@ -20,18 +22,18 @@ export const NavLink = ({ route }: NavLinkProps): ReactElement => {
   const content = (
     <>
       {isActive ? <div className={`${baseClass}__link-indicator`} /> : null}
-      <span className={`${baseClass}__link-label`}>Notifications</span>
+      <span className={`${baseClass}__link-label`}>{label}</span>
     </>
   )
   if (pathname === href) {
     return (
-      <div aria-current="page" className={`${baseClass}__link`} id="nav-notifications">
+      <div aria-current="page" className={`${baseClass}__link`} id={id}>
         {content}
       </div>
     )
   }
   return (
-    <Link className={`${baseClass}__link`} href={href} id="nav-notifications" prefetch={false}>
+    <Link className={`${baseClass}__link`} href={href} id={id} prefetch={false}>
       {content}
     </Link>
   )

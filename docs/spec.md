@@ -61,7 +61,7 @@ Plugin options:
 | `channels` | `Channel[]` | `[email()]` | The ways to deliver | At least one, unique keys |
 | `userCollections` | `string[]` | every collection with `auth` | Whose users can receive notifications | Existing auth collections |
 | `adminRoute` | `string` | `'/notifications'` | Admin path of the user's own preferences page | Starts with `/` |
-| `adminGroup` | `string` | `'Settings'` | Nav group of the settings page | Non-empty |
+| `adminGroup` | `string` | `'Notifications'` | Label of the nav group that holds both notification pages | Non-empty |
 | `queue` | `string` | `'default'` | Payload jobs queue that carries the sends | Non-empty |
 | `retries` | `number` | `3` | Extra attempts after a temporary failure, exponential, from 30 seconds | Integer >= 0 |
 | `disabled` | `boolean` | `false` | See behaviour | Boolean |
@@ -104,12 +104,13 @@ Unknown keys are rejected at every level, with a "Did you mean" hint when one is
 ## 3. Behaviour
 
 ### What it adds
-- Global `notification-settings` ("Notification settings", in `adminGroup`): one JSON field with the policy per notification. Read and update: `isAdmin` only.
+- Global `notification-settings` ("Notification settings"): one JSON field with the policy per notification. Read and update: `isAdmin` only.
 - Collection `notification-preferences`: one row per user, with a unique user key, a polymorphic `user` relationship and one JSON field of choices. Hidden, and closed to REST and GraphQL.
 - Both use JSON, so adding a notification or channel never needs a migration. Installing the plugin does.
 - `afterChange` and `afterDelete` hooks on each collection a notification names. `afterDelete` on user collections removes the user's preferences row.
 - Two job tasks, `notifyDispatch` and `notifySend`.
-- An admin view at `adminRoute` and a "Notifications" nav link, for users who can open the admin.
+- An admin view at `adminRoute`, for users who can open the admin.
+- One nav group, labelled `adminGroup`, after Payload's own groups. It holds "Notifications" for users in `userCollections` and "Notification settings" for admins. Payload's groups cannot hold a link to a custom view, so the settings global has `admin.group: false`, which also removes its dashboard card.
 - Endpoints `GET` and `PATCH /api/notify/preferences`.
 - `jobs.access.run` set to "any logged-in user", only when the host has not set it. Payload 3.49 leaves that endpoint open to anyone.
 - API access to the `payload-jobs` collection closed, as Payload 3.96 does itself. At 3.49 any logged-in user could read queued messages and create jobs. Where Payload leaves reading open, it stays open for jobs that are not this plugin's, because the schedule-publish drawer needs it. The host's `jobs.jobsCollectionOverrides` runs after this and can change it.
