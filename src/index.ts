@@ -1,6 +1,12 @@
 import type { CollectionConfig, Config } from 'payload'
 
 import { closeJobsCollection, preferencesCollection, settingsGlobal } from './collections.js'
+import {
+  NAV_LINK_PATH,
+  POLICY_FIELD_PATH,
+  PREFERENCES_VIEW_KEY,
+  PREFERENCES_VIEW_PATH,
+} from './components/paths.js'
 import { preferencesEndpoints } from './endpoints.js'
 import { optionError } from './errors.js'
 import { afterChangeHook, afterDeleteHook } from './hooks.js'
@@ -123,8 +129,31 @@ export const payloadNotify =
       ...(defaultUsers ? [defaultUsers] : []),
     ].map((collection) => withHooks(options, collection))
 
+    const admin: NonNullable<Config['admin']> = {
+      ...config.admin,
+      components: {
+        ...config.admin?.components,
+        afterNavLinks: [...(config.admin?.components?.afterNavLinks ?? []), NAV_LINK_PATH],
+        views: {
+          ...config.admin?.components?.views,
+          [PREFERENCES_VIEW_KEY]: {
+            Component: PREFERENCES_VIEW_PATH,
+            exact: true,
+            path: `/${options.adminRoute.slice(1)}`,
+          },
+        },
+      },
+      dependencies: {
+        ...config.admin?.dependencies,
+        [NAV_LINK_PATH]: { path: NAV_LINK_PATH, type: 'component' },
+        [POLICY_FIELD_PATH]: { path: POLICY_FIELD_PATH, type: 'component' },
+        [PREFERENCES_VIEW_PATH]: { path: PREFERENCES_VIEW_PATH, type: 'component' },
+      },
+    }
+
     return {
       ...config,
+      admin,
       collections: [...collections, preferencesCollection(options)],
       custom: { ...config.custom, [CUSTOM_KEY]: options },
       endpoints: [...(config.endpoints ?? []), ...preferencesEndpoints(options)],

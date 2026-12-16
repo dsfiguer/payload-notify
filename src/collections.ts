@@ -1,7 +1,9 @@
 import type { Access, CollectionConfig, GlobalConfig } from 'payload'
 
+import { POLICY_FIELD_PATH } from './components/paths.js'
+import type { PolicyFieldProps } from './components/PolicyField.js'
 import type { ResolvedPayloadNotifyOptions } from './options.js'
-import { validatePolicy } from './policy.js'
+import { canBeAlways, validatePolicy } from './policy.js'
 import { PREFERENCES_SLUG, SETTINGS_SLUG } from './state.js'
 import { asCollectionSlugs } from './typing.js'
 
@@ -49,6 +51,16 @@ export const preferencesCollection = (options: ResolvedPayloadNotifyOptions): Co
 export const settingsGlobal = (options: ResolvedPayloadNotifyOptions): GlobalConfig => {
   const adminsOnly: Access = async ({ req: { user } }) =>
     user ? await options.isAdmin(user) : false
+  const channelLabels = new Map(options.channels.map(({ key, label }) => [key, label]))
+  const policyFieldProps: PolicyFieldProps = {
+    notifications: options.notifications.map((notification) => ({
+      alwaysAvailable: canBeAlways(notification),
+      channelLabels: notification.channels.map((channel) => channelLabels.get(channel) ?? channel),
+      defaultPolicy: notification.policy,
+      key: notification.key,
+      label: notification.label,
+    })),
+  }
   return {
     slug: SETTINGS_SLUG,
     access: { read: adminsOnly, update: adminsOnly },
@@ -57,6 +69,11 @@ export const settingsGlobal = (options: ResolvedPayloadNotifyOptions): GlobalCon
       {
         name: 'policy',
         type: 'json',
+        admin: {
+          components: {
+            Field: { clientProps: policyFieldProps, path: POLICY_FIELD_PATH },
+          },
+        },
         defaultValue: {},
         validate: validatePolicy(options),
       },

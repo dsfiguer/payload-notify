@@ -1,0 +1,4 @@
+.title {
+  margin: 0;
+  padding-block: calc(var(--base) / 4) var(--base);
+}

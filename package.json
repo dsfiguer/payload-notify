@@ -1,11 +1,14 @@
 {
   "name": "@dsfiguer/payload-notify",
   "version": "0.0.0",
-  "description": "A Payload CMS plugin.",
+  "description": "Payload CMS plugin: declare notifications in code, send them by email or WhatsApp, and let users choose what they receive.",
   "keywords": [
     "payload",
     "payload-plugin",
-    "payloadcms"
+    "payloadcms",
+    "notifications",
+    "email",
+    "whatsapp"
   ],
   "license": "MIT",
   "repository": {
@@ -101,6 +104,9 @@
     "vitest": "4.0.18"
   },
   "peerDependencies": {
+    "@payloadcms/next": ">=3.49.0 <4",
+    "@payloadcms/ui": ">=3.49.0 <4",
+    "next": ">=15.3.2 <17",
     "payload": ">=3.49.0 <4",
     "react": "^19.0.0"
   }
