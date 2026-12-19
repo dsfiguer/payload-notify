@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Node 22 or later and pnpm.
+Node 26 LTS and pnpm 12.
 
 ## Setup
 
@@ -11,7 +11,9 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` starts the dev app in `dev/` on port 3000. Set `PORT` to use another one.
+`pnpm dev` starts the dev app in `dev/` on the port in `PORT`, or 3000 if it is not set. Open it at `http://payload-notify.localhost:<port>`, not `http://localhost:<port>`: cookies ignore ports, so two Payload apps on plain `localhost` log each other out.
+
+In the plugin workspace, start it with `scripts/dev.sh payload-notify` instead. It picks a free port in the session's block and prints the URL to open.
 
 ## Tests
 
