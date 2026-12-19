@@ -1,6 +1,7 @@
 import type { Payload, PayloadRequest, TypedUser } from 'payload'
 
 import { isNonEmptyString, isPlainObject } from './errors.js'
+import { describeFailure, logLine } from './log.js'
 import type { ResolvedPayloadNotifyOptions } from './options.js'
 import { decideChannel, effectivePolicy, readStoredPolicy, type StoredPolicy } from './policy.js'
 import { refKey, refOfUser, type UserRef } from './refs.js'
@@ -32,48 +33,81 @@ export const readChoice = (
   return typeof choice === 'boolean' ? choice : undefined
 }
 
+type ChoicesRow = { choices: unknown; revision: number; userKey: string }
+
+/** The newest row of each user. Usually the only one: a save deletes the rows it replaces. */
+const findNewestRows = async (
+  payload: Payload,
+  userKeys: readonly string[],
+): Promise<Map<string, ChoicesRow>> => {
+  const newest = new Map<string, ChoicesRow>()
+  const { docs } = await loose(payload).find({
+    collection: PREFERENCES_SLUG,
+    depth: 0,
+    limit: 0,
+    pagination: false,
+    where: { userKey: { in: [...userKeys] } },
+  })
+  for (const { choices, revision, userKey } of docs) {
+    if (
+      isNonEmptyString(userKey) &&
+      typeof revision === 'number' &&
+      revision > (newest.get(userKey)?.revision ?? 0)
+    ) {
+      newest.set(userKey, { choices, revision, userKey })
+    }
+  }
+  return newest
+}
+
 /** One query for all users. Returns the stored choices by `<collection>:<id>`. */
 export const loadStoredChoices = async (
   payload: Payload,
   refs: readonly UserRef[],
 ): Promise<Map<string, unknown>> => {
-  const found = new Map<string, unknown>()
   if (refs.length === 0) {
-    return found
+    return new Map()
   }
-  const { docs } = await loose(payload).find({
-    collection: PREFERENCES_SLUG,
-    depth: 0,
-    limit: refs.length,
-    pagination: false,
-    where: { userKey: { in: refs.map(refKey) } },
-  })
-  for (const doc of docs) {
-    if (isNonEmptyString(doc.userKey)) {
-      found.set(doc.userKey, doc.choices)
-    }
-  }
-  return found
+  const rows = await findNewestRows(payload, refs.map(refKey))
+  return new Map([...rows].map(([userKey, { choices }]) => [userKey, choices]))
 }
 
-const findRow = async (
+const MAX_SAVE_ATTEMPTS = 10
+const SAVE_RETRY_DELAY_MILLISECONDS = 20
+
+/** Grows with each attempt and is partly random, so saves that collided do not collide again. */
+const waitBeforeRetry = async (attempt: number): Promise<void> => {
+  const delay = SAVE_RETRY_DELAY_MILLISECONDS * attempt * (1 + Math.random())
+  await new Promise((resolve) => setTimeout(resolve, delay))
+}
+
+/** The save is already done. Rows left behind are ignored, and the next save deletes them. */
+const deleteReplacedRows = async (
   payload: Payload,
   userKey: string,
-): Promise<{ id: number | string; choices: unknown } | undefined> => {
-  const { docs } = await loose(payload).find({
-    collection: PREFERENCES_SLUG,
-    depth: 0,
-    limit: 1,
-    pagination: false,
-    where: { userKey: { equals: userKey } },
-  })
-  const [row] = docs
-  return row ? { id: row.id, choices: row.choices } : undefined
+  revision: number,
+): Promise<void> => {
+  try {
+    await loose(payload).delete({
+      collection: PREFERENCES_SLUG,
+      depth: 0,
+      where: { and: [{ userKey: { equals: userKey } }, { revision: { less_than: revision } }] },
+    })
+  } catch (error) {
+    payload.logger.warn(
+      logLine(
+        `preferences: could not delete replaced rows: ${describeFailure(error, [])}. The next save tries again.`,
+      ),
+    )
+  }
 }
 
 /**
- * Two first saves by one user can race to create the row. The loser reads again and updates, so
- * neither fails.
+ * Payload has no conditional update, so a save adds a row with the next revision instead of changing
+ * the current one. `revisionKey` is unique: of two saves that started from the same revision one
+ * fails, reads again and merges into the other's choices. MongoDB fails it before the other save is
+ * committed, so every failure waits before reading again. A slow save can also reuse a revision that
+ * was already replaced and deleted, so a save counts only when its row is the newest.
  */
 const saveChoices = async (
   payload: Payload,
@@ -81,39 +115,40 @@ const saveChoices = async (
   change: (existing: unknown) => Record<string, unknown>,
 ): Promise<void> => {
   const userKey = refKey(ref)
-  const store = loose(payload)
-  const existing = await findRow(payload, userKey)
-  if (existing) {
-    await store.update({
-      id: existing.id,
-      collection: PREFERENCES_SLUG,
-      data: { choices: change(existing.choices) },
-      depth: 0,
-    })
-    return
-  }
-  try {
-    await store.create({
-      collection: PREFERENCES_SLUG,
-      data: {
-        choices: change(undefined),
-        user: { relationTo: ref.collection, value: ref.id },
-        userKey,
-      },
-      depth: 0,
-    })
-  } catch (error) {
-    const winner = await findRow(payload, userKey)
-    if (!winner) {
-      throw error
+  const readNewest = async (): Promise<ChoicesRow | undefined> =>
+    (await findNewestRows(payload, [userKey])).get(userKey)
+
+  let lastFailure: unknown
+  let current = await readNewest()
+  for (let attempt = 1; attempt <= MAX_SAVE_ATTEMPTS; attempt++) {
+    const revision = (current?.revision ?? 0) + 1
+    let failure: unknown
+    try {
+      await loose(payload).create({
+        collection: PREFERENCES_SLUG,
+        data: {
+          choices: change(current?.choices),
+          revision,
+          revisionKey: `${userKey}#${revision}`,
+          user: { relationTo: ref.collection, value: ref.id },
+          userKey,
+        },
+        depth: 0,
+      })
+    } catch (error) {
+      failure = error
     }
-    await store.update({
-      id: winner.id,
-      collection: PREFERENCES_SLUG,
-      data: { choices: change(winner.choices) },
-      depth: 0,
-    })
+    if (failure === undefined && (await readNewest())?.revision === revision) {
+      await deleteReplacedRows(payload, userKey, revision)
+      return
+    }
+    lastFailure = failure
+    if (attempt < MAX_SAVE_ATTEMPTS) {
+      await waitBeforeRetry(attempt)
+      current = await readNewest()
+    }
   }
+  throw lastFailure ?? new Error(`The preferences of ${userKey} changed during every attempt.`)
 }
 
 export const computePreferences = async (input: {

@@ -86,18 +86,24 @@ async function* batchesOfQuery(
   if (collection === undefined) {
     return
   }
-  for (let page = 1; ; page++) {
-    const { docs, hasNextPage } = await loose(payload).find({
+  // Continues after the last id, not by page number: a user who stops matching during the run would
+  // shift the pages, and someone else would be skipped.
+  let lastId: number | string | undefined
+  for (;;) {
+    const { docs } = await loose(payload).find({
       collection,
       depth: 0,
       limit: RECIPIENT_PAGE_SIZE,
-      page,
-      pagination: true,
+      pagination: false,
       sort: 'id',
-      where: query.where,
+      where:
+        lastId === undefined
+          ? query.where
+          : { and: [query.where, { id: { greater_than: lastId } }] },
     })
     yield docs.map((document) => asUser(document, collection))
-    if (!hasNextPage) {
+    lastId = docs.at(-1)?.id
+    if (lastId === undefined || docs.length < RECIPIENT_PAGE_SIZE) {
       return
     }
   }

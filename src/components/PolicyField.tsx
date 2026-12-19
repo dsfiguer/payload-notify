@@ -5,18 +5,14 @@ import type { ReactElement } from 'react'
 import { useId } from 'react'
 
 import type { Label, NotificationPolicy } from '../types.js'
+import { effectivePolicyOf, isPolicy, policyAfterChoice, type PolicyRow } from './policyChange.js'
 import { translateLabel } from './translateLabel.js'
 
 import styles from './PolicyField.module.css'
 
-export type PolicyFieldRow = {
-  /** `false` when no channel is on by default, so `always` is not offered. */
-  alwaysAvailable: boolean
+export type PolicyFieldRow = PolicyRow & {
   /** Labels of the channels the notification offers. */
   channelLabels: string[]
-  /** The policy in code, used until an admin saves one. */
-  defaultPolicy: NotificationPolicy
-  key: string
   label: Label
 }
 
@@ -30,22 +26,8 @@ const options: { label: string; value: NotificationPolicy }[] = [
   { label: 'Always on', value: 'always' },
 ]
 
-const isPolicy = (value: unknown): value is NotificationPolicy =>
-  options.some((option) => option.value === value)
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const effectivePolicyOf = (
-  row: PolicyFieldRow,
-  stored: Record<string, unknown>,
-): NotificationPolicy => {
-  const saved = stored[row.key]
-  if (!isPolicy(saved)) {
-    return row.defaultPolicy
-  }
-  return saved === 'always' && !row.alwaysAvailable ? 'choice' : saved
-}
 
 const joinNames = (names: string[]): string => names.join(', ')
 
@@ -67,18 +49,6 @@ export const PolicyField = ({
   const withoutAlways = notifications
     .filter(({ alwaysAvailable }) => !alwaysAvailable)
     .map(({ key }) => names.get(key) ?? key)
-
-  const choose = (row: PolicyFieldRow, policy: NotificationPolicy): void => {
-    const known = new Set(notifications.map(({ key }) => key))
-    const next: Record<string, unknown> = {}
-    for (const [key, saved] of Object.entries(stored)) {
-      if (known.has(key)) {
-        next[key] = saved
-      }
-    }
-    next[row.key] = policy
-    setValue(next)
-  }
 
   return (
     <div className={`field-type ${styles.wrapper}`}>
@@ -109,7 +79,7 @@ export const PolicyField = ({
                 isSearchable={false}
                 onChange={(selected) => {
                   if (!Array.isArray(selected) && isPolicy(selected?.value)) {
-                    choose(row, selected.value)
+                    setValue(policyAfterChoice(notifications, stored, row.key, selected.value))
                   }
                 }}
                 options={available}

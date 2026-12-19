@@ -47,7 +47,9 @@ export const preferencesCollection = (options: ResolvedPayloadNotifyOptions): Co
   },
   admin: { hidden: true },
   fields: [
-    { name: 'userKey', type: 'text', index: true, required: true, unique: true },
+    { name: 'userKey', type: 'text', index: true, required: true },
+    { name: 'revision', type: 'number', required: true },
+    { name: 'revisionKey', type: 'text', index: true, required: true, unique: true },
     {
       name: 'user',
       type: 'relationship',

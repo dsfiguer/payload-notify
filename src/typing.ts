@@ -2,13 +2,14 @@ import type { CollectionSlug, Payload, PayloadRequest, TypedUser, Where } from '
 
 export type StoredDocument = { id: number | string } & Record<string, unknown>
 
-export type FoundDocuments = { docs: StoredDocument[]; hasNextPage: boolean }
+export type FoundDocuments = { docs: StoredDocument[] }
 
 /**
  * The Local API calls the plugin makes, typed for any slug. Payload types collection slugs and data
  * from the host's generated types, which the plugin cannot know.
  */
 export type LoosePayload = {
+  collections: Record<string, { config: { auth?: unknown } } | undefined>
   create: (args: {
     collection: string
     data: Record<string, unknown>
@@ -24,11 +25,29 @@ export type LoosePayload = {
     collection: string
     depth: number
     limit: number
-    page?: number
     pagination?: boolean
     sort?: string
     where: Where
   }) => Promise<FoundDocuments>
+  findByID: (args: {
+    collection: string
+    depth: number
+    disableErrors: true
+    draft: boolean
+    id: number | string
+    joins: false
+    req: PayloadRequest
+    trash: true
+  }) => Promise<StoredDocument | null>
+  findVersions: (args: {
+    collection: string
+    depth: number
+    limit: number
+    pagination: false
+    req: PayloadRequest
+    sort: string
+    where: Where
+  }) => Promise<{ docs: { snapshot?: unknown; version: Record<string, unknown> }[] }>
   findGlobal: (args: { depth: number; slug: string }) => Promise<Record<string, unknown>>
   jobs: {
     queue: (args: {
@@ -39,12 +58,6 @@ export type LoosePayload = {
       waitUntil?: Date
     }) => Promise<unknown>
   }
-  update: (args: {
-    collection: string
-    data: Record<string, unknown>
-    depth: number
-    id: number | string
-  }) => Promise<StoredDocument>
 }
 
 export const loose = (payload: Payload): LoosePayload => {

@@ -5,10 +5,12 @@ import type {
   RequestContext,
 } from 'payload'
 
+import { readFullDocument, statusOfLastSave, takeDeletedDocument } from './fullDocument.js'
 import { describeFailure, logLine } from './log.js'
 import type { ResolvedDocumentNotification, ResolvedPayloadNotifyOptions } from './options.js'
 import { deletePreferencesOf } from './preferences.js'
 import { queueTask } from './queue.js'
+import { isId } from './refs.js'
 import { DISPATCH_TASK } from './state.js'
 import type { DocumentEvent } from './types.js'
 import { jsonCopy } from './typing.js'
@@ -121,14 +123,34 @@ const queueForEvents = async (
 
 export const afterChangeHook =
   (options: ResolvedPayloadNotifyOptions, slug: string): CollectionAfterChangeHook =>
-  async ({ context, doc, operation, previousDoc, req }) => {
+  async ({ collection, context, data, doc, operation, previousDoc, req }) => {
     if (options.disabled || skipsNotifications(context)) {
       return doc
     }
     const previous: Record<string, unknown> | undefined =
       operation === 'create' ? undefined : previousDoc
-    await queueForEvents(options, slug, eventsOfSave(operation, doc, previous), {
-      doc,
+    // The id is missing when the saving user cannot read a custom `id` field.
+    const id: unknown = doc.id ?? previous?.id
+    const hasDrafts = Boolean(collection.versions?.drafts)
+    const _status: unknown =
+      hasDrafts && doc._status === undefined && isId(id)
+        ? await statusOfLastSave(req, slug, id)
+        : doc._status
+    const deletedAt: unknown = doc.deletedAt ?? data?.deletedAt
+    const fired = eventsOfSave(operation, { ...doc, _status, deletedAt }, previous)
+    const isWanted = options.notifications.some(
+      (notification) =>
+        notification.kind === 'document' &&
+        notification.collection === slug &&
+        matchingEvents(notification, fired).length > 0,
+    )
+    if (!isWanted) {
+      return doc
+    }
+    const saved: Record<string, unknown> =
+      (isId(id) ? await readFullDocument(req, slug, id, _status === 'draft') : undefined) ?? doc
+    await queueForEvents(options, slug, fired, {
+      doc: saved,
       previousDoc: previous,
       req,
     })
@@ -145,11 +167,12 @@ export const afterDeleteHook =
     if (isUserCollection) {
       await deletePreferencesOf(req.payload, { collection: slug, id }, req)
     }
-    if (options.disabled || skipsNotifications(context) || doc.deletedAt) {
+    const deleted: Record<string, unknown> = takeDeletedDocument(req, slug, id) ?? doc
+    if (options.disabled || skipsNotifications(context) || deleted.deletedAt) {
       return doc
     }
     await queueForEvents(options, slug, [{ draft: false, event: 'deleted' }], {
-      doc,
+      doc: deleted,
       previousDoc: undefined,
       req,
     })

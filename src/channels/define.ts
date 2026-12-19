@@ -1,6 +1,6 @@
 import type { TypedUser } from 'payload'
 
-import { optionError, rejectUnknownKeys } from '../errors.js'
+import { kindOf, optionError, rejectUnknownKeys } from '../errors.js'
 import type { Channel, ChannelAddress, ChannelSendArguments, MessageOf } from '../types.js'
 export type ChannelDefinition<Key extends string> = {
   /** Where this channel gets its address for a user. Return `null` when there is none. */
@@ -37,6 +37,13 @@ export const defineChannel = <const Key extends string>(
   const path = `channels.${definition.key}`
   if (typeof definition.label !== 'string' || definition.label.trim() === '') {
     throw optionError(`${path}.label`, 'is required', 'Pass the name users will see.')
+  }
+  if (definition.defaultOn !== undefined && typeof definition.defaultOn !== 'boolean') {
+    throw optionError(
+      `${path}.defaultOn`,
+      `expected a boolean, received ${kindOf(definition.defaultOn)}`,
+      'Pass true or false.',
+    )
   }
   if (typeof definition.address !== 'function') {
     throw optionError(

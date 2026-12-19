@@ -213,6 +213,8 @@ export interface Media {
 export interface NotificationPreference {
   id: number;
   userKey: string;
+  revision: number;
+  revisionKey: string;
   user: {
     relationTo: 'users';
     value: number | User;
@@ -477,6 +479,8 @@ export interface MediaSelect<T extends boolean = true> {
  */
 export interface NotificationPreferencesSelect<T extends boolean = true> {
   userKey?: T;
+  revision?: T;
+  revisionKey?: T;
   user?: T;
   choices?: T;
   updatedAt?: T;

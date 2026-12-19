@@ -105,9 +105,9 @@ Unknown keys are rejected at every level, with a "Did you mean" hint when one is
 
 ### What it adds
 - Global `notification-settings` ("Notification settings"): one JSON field with the policy per notification. Read and update: `isAdmin` only.
-- Collection `notification-preferences`: one row per user, with a unique user key, a polymorphic `user` relationship and one JSON field of choices. Hidden, and closed to REST and GraphQL.
+- Collection `notification-preferences`: the newest row of a user holds their choices. Each row has a user key, a polymorphic `user` relationship, one JSON field of choices, a `revision` number and a unique `revisionKey`. Hidden, and closed to REST and GraphQL. A save adds the next revision and deletes the older rows. Payload has no conditional update, so this is what keeps two saves at once from losing one.
 - Both use JSON, so adding a notification or channel never needs a migration. Installing the plugin does.
-- `afterChange` and `afterDelete` hooks on each collection a notification names. `afterDelete` on user collections removes the user's preferences row.
+- `afterChange` and `afterDelete` hooks on each collection a notification names. `afterDelete` on user collections removes the user's preferences rows. Where a notification uses `deleted`, a `beforeDelete` hook keeps the document for `afterDelete`.
 - Two job tasks, `notifyDispatch` and `notifySend`.
 - An admin view at `adminRoute`, for users who can open the admin.
 - One nav group, labelled `adminGroup`, after Payload's own groups. It holds "Notifications" for users in `userCollections` and "Notification settings" for admins. Payload's groups cannot hold a link to a custom view, so the settings global has `admin.group: false`, which also removes its dashboard card.
@@ -123,16 +123,18 @@ Unknown keys are rejected at every level, with a "Did you mean" hint when one is
 - `context: { skipNotifications: true }` on a Local API call fires nothing. For seeds and imports.
 
 ### Delivery
-1. The hook checks event and `when`, then queues `notifyDispatch` with a JSON copy of the document, in the same transaction. A save that rolls back sends nothing. The message describes the document as it was saved.
+1. The hook reads the document again with full access, because Payload removes the fields the saving user cannot read. It checks event and `when`, then queues `notifyDispatch` with a JSON copy of the document, in the same transaction. A save that rolls back sends nothing. The message describes the document as it was saved.
 2. `notifyDispatch` resolves `to`, removes duplicates, reads policy and preferences, builds the messages, and queues one `notifySend` per user and channel. If one user's message function throws, that user is logged and skipped; the rest go out.
-3. `notifySend` sends. Network errors, timeouts (15 seconds), 401, 408, 429 and 5xx are retried. Other failures are logged with the reason and not retried.
+3. `notifySend` sends. Network errors, timeouts (15 seconds), 401, 408, 429 and 5xx are retried. So are Meta's error codes for rate limits, outages and "try again" (2, 4, 80007, 130429, 131000, 131016, 131056, 133004), whatever the HTTP status. Other failures are logged with the reason and not retried.
 - A retry is a new delayed job with the attempt number, not a thrown error: Payload logs the whole job, message included, when a task throws. A retried `notifyDispatch` carries the users already queued, so they are not messaged twice.
 - `to` and the message functions get the JSON copy of the document, so dates are strings. `when` gets the live document.
 - `notify(reqOrPayload, key, { to?, data })` starts at step 1. With `req` it joins that request's transaction.
 - A `when` that throws is logged and the notification is not sent. It never fails the save.
 - Delivery is at least once: a crash between a send and its record can repeat a message.
-- The host must run the jobs queue (`jobs.autoRun`, or a scheduled call to the run endpoint on serverless). Without it, notifications wait unsent. The plugin logs this at startup when `autoRun` is not set.
-- As in any Payload hook, relationships in `doc` may be ids or populated documents.
+- The host must run the jobs queue (`jobs.autoRun`, or a scheduled call to the run endpoint on serverless). Without it, notifications wait unsent. The plugin logs this at startup when `autoRun` is not set, or is a list that does not cover the queue.
+- Relationships in `doc` are ids, as in `previousDoc`. Fields with `hidden: true` are not in `doc`, so no password hash reaches a job; `previousDoc` has them. For auth collections `sessions`, `apiKey` and `apiKeyIndex` are left out too.
+- A `{ where }` query for recipients loads users in batches of 100, each starting after the last id.
+- Keys an email message does not support are ignored, with a warning in the log.
 
 ### Who gets what
 For each user and channel, in order:
@@ -175,6 +177,7 @@ Config, thrown at startup:
 - `channels: has no channels. Add email() or another channel.`
 - `channels: two channels are named "<key>". Keep one.`
 - `channels.whatsapp.<option>: is required. <what to pass>.` A credential that is `undefined` is reported when sending, not at startup, so builds work without secrets.
+- `channels.<key>.defaultOn: expected a boolean, received <type>. Pass true or false.`
 - `userCollections: no auth collection named "<slug>". Auth collections: <list>.`
 - `userCollections: the config has no auth collection. Add one with auth: true.`
 - `adminRoute: received <value>. Pass a path that starts with "/".`
@@ -197,6 +200,9 @@ Runtime:
 - `channels.whatsapp.<option>: is empty. Set it to send WhatsApp messages.` (logged)
 - `channels.email: Payload has no email adapter, so emails are only logged. Set email in the Payload config.` (warning at startup)
 - `jobs: autoRun is not set. Notifications wait until something runs the "<queue>" queue.` (info at startup)
+- `jobs: autoRun does not run the "<queue>" queue. Notifications wait until something does.` (info at startup)
+- `channels.email: ignored <keys> in a message. Valid keys: from, html, replyTo, subject, text.` (warning)
+- `preferences: could not delete replaced rows: <reason>. The next save tries again.` (warning)
 
 Preferences API, 400 with `{ errors: [{ message }] }`:
 - `Unknown notification "<key>".` (also for one that is off for this user)
@@ -219,7 +225,7 @@ One collection, one global, and the `payload-jobs` collection if the host has no
 
 ## 7. Admin UI
 - **Notifications** (`adminRoute`): the user's own choices. One row per notification, one switch per channel, one Save button. Locked switches say "Always on". A channel without an address is disabled and says why.
-- **Notification settings** (global): for admins. One row per notification with Off, User's choice, Always on.
+- **Notification settings** (global): for admins. One row per notification with Off, User's choice, Always on. Saving one row also saves the others as shown, so a stored "Always on" that the code no longer allows does not block the save.
 `HAS_ADMIN_UI` on.
 
 ## 8. Outside services

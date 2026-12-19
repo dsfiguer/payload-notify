@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation.js'
 import type { AdminViewServerProps } from 'payload'
 import type { ReactElement } from 'react'
 
-import { getPreferencesViewData } from '../settings.js'
+import { readPreferences } from '../preferences.js'
 import { requireResolvedOptions } from '../state.js'
 import { pathUnderAdmin } from './adminPaths.js'
 import { PreferencesForm } from './PreferencesForm.js'
@@ -33,9 +33,7 @@ export const PreferencesView = async ({
   }
 
   const isUserOfPlugin = options.userCollections.includes(user.collection)
-  const { preferences } = isUserOfPlugin
-    ? await getPreferencesViewData(payload, user)
-    : { preferences: undefined }
+  const preferences = isUserOfPlugin ? await readPreferences(payload, user) : undefined
 
   return (
     <DefaultTemplate

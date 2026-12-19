@@ -37,8 +37,21 @@ const optionNames = ['accessToken', 'apiVersion', 'phone', 'phoneNumberId']
 const apiVersionPattern = /^v\d+\.\d+$/
 const internationalPhonePattern = /^(?:\+|00)([1-9]\d{7,14})$/
 
-const isTemporaryStatus = (status: number): boolean =>
-  status === 401 || status === 408 || status === 429 || status >= 500
+/**
+ * Codes Meta documents as a rate limit, an outage or "try again". Meta says to rely on the code, not
+ * the HTTP status.
+ * https://developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes/
+ */
+const temporaryMetaCodes: ReadonlySet<number> = new Set([
+  2, 4, 80007, 130429, 131000, 131016, 131056, 133004,
+])
+
+const isTemporaryFailure = (status: number, code: number | undefined): boolean =>
+  status === 401 ||
+  status === 408 ||
+  status === 429 ||
+  status >= 500 ||
+  (code !== undefined && temporaryMetaCodes.has(code))
 
 const normalizePhone = (phone: string): string => {
   const stripped = phone.replace(/[\s\-.()]/g, '')
@@ -131,8 +144,13 @@ const removeSecrets = (text: string, secrets: readonly string[]): string =>
     .filter((secret) => secret !== '')
     .reduce((cleaned, secret) => cleaned.split(secret).join('[removed]'), text)
 
-const readMetaError = async (response: Response, secrets: readonly string[]): Promise<string> => {
-  const fallback = `HTTP ${response.status}`
+type MetaError = { code?: number; reason: string }
+
+const readMetaError = async (
+  response: Response,
+  secrets: readonly string[],
+): Promise<MetaError> => {
+  const fallback: MetaError = { reason: `HTTP ${response.status}` }
   try {
     const body: unknown = await response.json()
     const error = isPlainObject(body) ? body.error : undefined
@@ -142,7 +160,11 @@ const readMetaError = async (response: Response, secrets: readonly string[]): Pr
     const { code, message } = error
     const text = typeof message === 'string' ? removeSecrets(message, secrets) : undefined
     const codeText = typeof code === 'number' || typeof code === 'string' ? `, code ${code}` : ''
-    return `${fallback}${codeText}${text ? `: ${text}` : ''}`
+    const numericCode = Number(code)
+    return {
+      ...(codeText !== '' && Number.isInteger(numericCode) ? { code: numericCode } : {}),
+      reason: `${fallback.reason}${codeText}${text ? `: ${text}` : ''}`,
+    }
   } catch {
     return fallback
   }
@@ -174,8 +196,11 @@ const postToMeta = async (
   if (response.ok) {
     return
   }
-  const reason = `WhatsApp ${await readMetaError(response, secrets)}`
-  throw isTemporaryStatus(response.status) ? new Error(reason) : new PermanentDeliveryError(reason)
+  const error = await readMetaError(response, secrets)
+  const reason = `WhatsApp ${error.reason}`
+  throw isTemporaryFailure(response.status, error.code)
+    ? new Error(reason)
+    : new PermanentDeliveryError(reason)
 }
 
 /**

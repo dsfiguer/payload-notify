@@ -9,6 +9,7 @@ import {
 } from './components/paths.js'
 import { preferencesEndpoints } from './endpoints.js'
 import { optionError } from './errors.js'
+import { rememberBeforeDelete } from './fullDocument.js'
 import { afterChangeHook, afterDeleteHook } from './hooks.js'
 import { logLine } from './log.js'
 import {
@@ -73,9 +74,11 @@ const withHooks = (
   collection: CollectionConfig,
 ): CollectionConfig => {
   const { slug } = collection
-  const isWatched = options.notifications.some(
-    (notification) => notification.kind === 'document' && notification.collection === slug,
+  const watching = options.notifications.flatMap((notification) =>
+    notification.kind === 'document' && notification.collection === slug ? [notification] : [],
   )
+  const isWatched = watching.length > 0
+  const watchesDeletes = watching.some(({ events }) => events.includes('deleted'))
   const isUserCollection = options.userCollections.includes(slug)
   if (!isWatched && !isUserCollection) {
     return collection
@@ -87,6 +90,14 @@ const withHooks = (
       ...(isWatched
         ? {
             afterChange: [...(collection.hooks?.afterChange ?? []), afterChangeHook(options, slug)],
+          }
+        : {}),
+      ...(watchesDeletes
+        ? {
+            beforeDelete: [
+              ...(collection.hooks?.beforeDelete ?? []),
+              rememberBeforeDelete(options, slug),
+            ],
           }
         : {}),
       afterDelete: [
@@ -118,6 +129,12 @@ const rejectSlugClashes = (config: Config): void => {
     }
   }
 }
+
+/** An `autoRun` entry without a queue runs `default`. */
+const runsQueue =
+  (queue: string) =>
+  (entry: { allQueues?: boolean; queue?: string }): boolean =>
+    entry.allQueues === true || (entry.queue ?? 'default') === queue
 
 export const payloadNotify =
   (input: PayloadNotifyOptions) =>
@@ -194,10 +211,17 @@ export const payloadNotify =
             ),
           )
         }
-        if (!payload.config.jobs.autoRun) {
+        const { autoRun } = payload.config.jobs
+        if (!autoRun) {
           payload.logger.info(
             logLine(
               `jobs: autoRun is not set. Notifications wait until something runs the "${options.queue}" queue.`,
+            ),
+          )
+        } else if (Array.isArray(autoRun) && !autoRun.some(runsQueue(options.queue))) {
+          payload.logger.info(
+            logLine(
+              `jobs: autoRun does not run the "${options.queue}" queue. Notifications wait until something does.`,
             ),
           )
         }

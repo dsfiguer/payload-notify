@@ -7,7 +7,7 @@ export type LooseUserRef = { collection?: string; id: number | string }
 
 export type UserRef = { collection: string; id: number | string }
 
-const isId = (value: unknown): value is number | string =>
+export const isId = (value: unknown): value is number | string =>
   typeof value === 'number' || (typeof value === 'string' && value !== '')
 
 const refFrom = (value: unknown): LooseUserRef | undefined => {

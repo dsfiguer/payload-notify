@@ -549,7 +549,7 @@ const validateUserCollections = (
       )
     }
   }
-  return input.filter((slug): slug is string => typeof slug === 'string')
+  return [...new Set(input.filter((slug): slug is string => typeof slug === 'string'))]
 }
 
 const reservedAdminPaths = [
@@ -598,7 +598,7 @@ const validateAdminRoute = (adminRoute: unknown, config: Config): string => {
       'Choose another path.',
     )
   }
-  return adminRoute
+  return route
 }
 
 const validateNonEmptyString = (name: string, value: unknown, fallback: string): string => {

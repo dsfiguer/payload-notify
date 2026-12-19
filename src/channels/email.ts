@@ -8,6 +8,7 @@ import {
   rejectUnknownKeys,
 } from '../errors.js'
 import { SafeHtml } from '../html.js'
+import { logLine } from '../log.js'
 import type { Channel, ChannelAddress, EmailMessage } from '../types.js'
 import { defineChannel } from './define.js'
 
@@ -19,6 +20,21 @@ export type EmailChannelOptions = {
 const defaultAddress = (user: TypedUser): ChannelAddress => {
   const { email } = user
   return typeof email === 'string' ? email : undefined
+}
+
+const messageKeys = ['from', 'html', 'replyTo', 'subject', 'text']
+
+const warnAboutIgnoredKeys = (payload: Payload, message: unknown): void => {
+  const ignored = isPlainObject(message)
+    ? Object.keys(message).filter((key) => !messageKeys.includes(key))
+    : []
+  if (ignored.length > 0) {
+    payload.logger.warn(
+      logLine(
+        `channels.email: ignored ${ignored.join(', ')} in a message. Valid keys: ${messageKeys.join(', ')}.`,
+      ),
+    )
+  }
 }
 
 const bodyText = (name: 'html' | 'text', value: unknown): string | undefined => {
@@ -87,7 +103,9 @@ export const email = (options: EmailChannelOptions = {}): Channel<'email', Email
       message: EmailMessage
       payload: Payload
     }) => {
-      await payload.sendEmail({ ...readMessage(message), to: address })
+      const content = readMessage(message)
+      warnAboutIgnoredKeys(payload, message)
+      await payload.sendEmail({ ...content, to: address })
     },
   })
 }
