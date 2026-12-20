@@ -168,7 +168,7 @@ Config, thrown at startup:
 - `notifications.<key>.defaults.<channel>: this notification has no "<channel>" message. Add one or remove the default.`
 - `notifications.<key>.policy: received <value>. Use "off", "choice" or "always".`
 - `notifications.<key>.policy: "always" needs a channel that is on by default. Set one in defaults.`
-- `notifications.<key>.collection: no collection named "<slug>". Check the slug.`
+- `notifications.<key>.collection: no collection named "<slug>". Check the slug. Collections: <list>.`
 - `notifications.<key>.event: received <value>. Use "created", "updated", "published" or "deleted".`
 - `notifications.<key>.event: "published" needs drafts. Turn on versions.drafts in "<slug>" or use another event.`
 - `notifications.<key>.to: is required. Pass a function that returns users, or { where }.`
