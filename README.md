@@ -59,13 +59,13 @@ Messages go out through Payload's jobs queue. Set `jobs.autoRun`, or call the jo
 
 Peer range: `payload >=3.49.0 <4`.
 
-| Payload                        | Database                | Where                          |
-| ------------------------------ | ----------------------- | ------------------------------ |
-| 3.49.0                         | SQLite                  | local, and fresh install in CI |
-| 3.65.0, 3.73.0, 3.83.0, 3.90.0 | SQLite                  | local                          |
-| 3.96.0                         | SQLite                  | local, and fresh install in CI |
-| 3.96.0                         | MongoDB 8 (replica set) | local                          |
-| 3.96.0                         | PostgreSQL 17           | local                          |
+| Payload                        | Database                | Where                    |
+| ------------------------------ | ----------------------- | ------------------------ |
+| 3.49.0                         | SQLite                  | CI, with a fresh install |
+| 3.65.0, 3.73.0, 3.83.0, 3.90.0 | SQLite                  | CI                       |
+| 3.96.0                         | SQLite                  | CI, with a fresh install |
+| 3.96.0                         | MongoDB 8 (replica set) | CI                       |
+| 3.96.0                         | PostgreSQL 17           | CI                       |
 
 Payload 4 is not supported.
 
@@ -165,3 +165,11 @@ The email was sent without that key. Remove it from the message.
 ### `the phone number has no country code or is not a valid number`
 
 The WhatsApp message was not sent. Store the number with its country code, such as `+14155550123`.
+
+### A save that was rolled back still sends a message on MongoDB
+
+Payload runs without transactions when the MongoDB URL does not name the replica set. Add it: `mongodb://<host>/<database>?replicaSet=rs0`.
+
+### `The following field is invalid: Status > Log` on every job
+
+Payload 3.90.0 fails every job when `jobs.runHooks` is on. Turn it off, or update Payload. Tested and fixed at 3.96.0.
