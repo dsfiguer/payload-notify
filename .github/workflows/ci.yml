@@ -123,7 +123,7 @@ jobs:
         db: [mongodb, postgres]
     env:
       DATABASE: ${{ matrix.db }}
-      PPW_MONGO_URL: mongodb://localhost:27017/?directConnection=true
+      PPW_MONGO_URL: mongodb://localhost:27017/?replicaSet=rs0&directConnection=true
       PPW_POSTGRES_URL: postgres://payload:payload@localhost:5432
     services:
       postgres:

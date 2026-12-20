@@ -276,7 +276,7 @@ const wrapApp = (
     emailAttempts: { count: number }
     emailFailure: { message: string; remaining: number }
     logLines: string[]
-    queueFailure: { failSendNumber?: number; sendsQueued: number }
+    queueFailure: QueueFailure
     whenCalls: { doc: unknown; previousDoc: unknown }[]
   },
 ) => {
@@ -371,13 +371,34 @@ const wrapApp = (
   }
 }
 
+type QueueFailure = { failSendNumber?: number; sendsQueued: number }
+
+/**
+ * Fails the database write itself. A hook on the jobs collection would need `jobs.runHooks`, which
+ * breaks every job on Payload 3.90.0.
+ */
+const failQueueingOnDemand = (payload: Payload, failure: QueueFailure): void => {
+  const { db } = payload
+  const createDocument = db.create
+  db.create = async (args) => {
+    if (failure.failSendNumber !== undefined && args.data.taskSlug === 'notifySend') {
+      failure.sendsQueued += 1
+      if (failure.sendsQueued === failure.failSendNumber) {
+        delete failure.failSendNumber
+        throw new Error('the database is unavailable')
+      }
+    }
+    return createDocument.call(db, args)
+  }
+}
+
 export const createTestApp = async (options: TestAppOptions) => {
   const capture = {
     deliveries: [] as Delivery[],
     emailAttempts: { count: 0 },
     emailFailure: { message: '', remaining: 0 },
     logLines: [] as string[],
-    queueFailure: { sendsQueued: 0 } as { failSendNumber?: number; sendsQueued: number },
+    queueFailure: { sendsQueued: 0 } as QueueFailure,
     whenCalls: [] as { doc: unknown; previousDoc: unknown }[],
   }
   const notifications = createNotifications((doc, previousDoc) => {
@@ -404,31 +425,6 @@ export const createTestApp = async (options: TestAppOptions) => {
         })
       },
     }),
-    jobs: {
-      runHooks: true,
-      jobsCollectionOverrides: ({ defaultJobsCollection }) => ({
-        ...defaultJobsCollection,
-        hooks: {
-          ...defaultJobsCollection.hooks,
-          beforeChange: [
-            ...(defaultJobsCollection.hooks?.beforeChange ?? []),
-            ({ data }) => {
-              if (
-                data.taskSlug === 'notifySend' &&
-                capture.queueFailure.failSendNumber !== undefined
-              ) {
-                capture.queueFailure.sendsQueued += 1
-                if (capture.queueFailure.sendsQueued === capture.queueFailure.failSendNumber) {
-                  delete capture.queueFailure.failSendNumber
-                  throw new Error('the database is unavailable')
-                }
-              }
-              return data
-            },
-          ],
-        },
-      }),
-    },
     localization: { defaultLocale: 'en', locales: ['en', 'de'] },
     logger: {
       destination: {
@@ -472,5 +468,6 @@ export const createTestApp = async (options: TestAppOptions) => {
 
   const payload =
     options.main === true ? await getPayload({ config }) : await new BasePayload().init({ config })
+  failQueueingOnDemand(payload, capture.queueFailure)
   return wrapApp(payload, notifications, capture)
 }
