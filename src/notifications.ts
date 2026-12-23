@@ -17,7 +17,9 @@ import {
  */
 export const onDocument = <Slug extends CollectionSlug>(
   notification: DocumentNotificationInput<Slug>,
-): DocumentNotification<Slug> => ({ ...notification, kind: 'document' })
+  // NoInfer: inside defineNotifications, TypeScript 5 would take Slug from the expected type
+  // instead of `collection`, and `doc` would be any collection's document.
+): DocumentNotification<NoInfer<Slug>> => ({ ...notification, kind: 'document' })
 
 /**
  * A notification sent by `notifications.notify()`. `Data` types the `data` argument of `notify`

@@ -81,7 +81,7 @@ Notification, both kinds:
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `collection` | collection slug | required | Types `doc` |
+| `collection` | collection slug | required | Types `doc`, on TypeScript 5.7 and later. `pnpm typecheck` checks `dev/` with 5.7.3 too, the version of Payload's templates |
 | `event` | `'created' \| 'updated' \| 'published' \| 'deleted'`, or a list | required | `published` needs drafts on the collection |
 | `when` | `({ doc, previousDoc, event, req }) => boolean`, may be async | always | Extra condition |
 | `drafts` | `boolean` | `false` | Also fire `created` and `updated` for draft saves |
