@@ -77,7 +77,7 @@ export const settingsGlobal = (options: ResolvedPayloadNotifyOptions): GlobalCon
   return {
     slug: SETTINGS_SLUG,
     access: { read: adminsOnly, update: adminsOnly },
-    admin: { group: false },
+    admin: { group: options.adminGroup },
     fields: [
       {
         name: 'policy',

@@ -304,3 +304,18 @@ test('saves the settings when a stored "Always on" is no longer allowed', () => 
   expect(afterChoice).toEqual({ alerts: 'off', digest: 'choice' })
   expect(validate(afterChoice)).toBe(true)
 })
+
+test('puts the settings in the Settings nav group and the preferences in the header', () => {
+  const config = register({})
+
+  expect(config.globals?.find(({ slug }) => slug === 'notification-settings')?.admin?.group).toBe(
+    'Settings',
+  )
+  expect(config.admin?.components?.afterNavLinks ?? []).toEqual([])
+  expect(config.admin?.components?.actions).toEqual([
+    {
+      clientProps: { route: '/notifications', userCollections: ['users'] },
+      path: '@dsfiguer/payload-notify/client#NotificationsAction',
+    },
+  ])
+})

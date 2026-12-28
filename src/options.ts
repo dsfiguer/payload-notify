@@ -33,7 +33,7 @@ export { optionError } from './errors.js'
 
 export type PayloadNotifyOptions = {
   /**
-   * Label of the nav group that holds both notification pages. Default: `'Notifications'`.
+   * Nav group of the Notification settings page. Default: `'Settings'`.
    */
   adminGroup?: string
   /**
@@ -129,7 +129,7 @@ export type ResolvedPayloadNotifyOptions = {
 }
 
 const defaults = {
-  adminGroup: 'Notifications',
+  adminGroup: 'Settings',
   adminRoute: '/notifications',
   disabled: false,
   queue: 'default',

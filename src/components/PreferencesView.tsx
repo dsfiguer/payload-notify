@@ -47,9 +47,9 @@ export const PreferencesView = async ({
       user={user}
       visibleEntities={visibleEntities}
     >
-      <SetStepNav nav={[{ label: 'Notifications' }]} />
+      <SetStepNav nav={[{ label: 'My notifications' }]} />
       <Gutter>
-        <h1 className={styles.title}>Notifications</h1>
+        <h1 className={styles.title}>My notifications</h1>
         {preferences ? null : (
           <p>
             Notifications are not available for this type of account, so there is nothing to set.

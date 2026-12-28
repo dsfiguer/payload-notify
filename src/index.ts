@@ -2,7 +2,7 @@ import type { CollectionConfig, Config } from 'payload'
 
 import { closeJobsCollection, preferencesCollection, settingsGlobal } from './collections.js'
 import {
-  NAV_GROUP_PATH,
+  NOTIFICATIONS_ACTION_PATH,
   POLICY_FIELD_PATH,
   PREFERENCES_VIEW_KEY,
   PREFERENCES_VIEW_PATH,
@@ -156,20 +156,26 @@ export const payloadNotify =
       ...config.admin,
       components: {
         ...config.admin?.components,
-        afterNavLinks: [...(config.admin?.components?.afterNavLinks ?? []), NAV_GROUP_PATH],
+        actions: [
+          ...(config.admin?.components?.actions ?? []),
+          {
+            clientProps: { route: options.adminRoute, userCollections: options.userCollections },
+            path: NOTIFICATIONS_ACTION_PATH,
+          },
+        ],
         views: {
           ...config.admin?.components?.views,
           [PREFERENCES_VIEW_KEY]: {
             Component: PREFERENCES_VIEW_PATH,
             exact: true,
-            meta: { title: 'Notifications' },
+            meta: { title: 'My notifications' },
             path: `/${options.adminRoute.slice(1)}`,
           },
         },
       },
       dependencies: {
         ...config.admin?.dependencies,
-        [NAV_GROUP_PATH]: { path: NAV_GROUP_PATH, type: 'component' },
+        [NOTIFICATIONS_ACTION_PATH]: { path: NOTIFICATIONS_ACTION_PATH, type: 'component' },
         [POLICY_FIELD_PATH]: { path: POLICY_FIELD_PATH, type: 'component' },
         [PREFERENCES_VIEW_PATH]: { path: PREFERENCES_VIEW_PATH, type: 'component' },
       },

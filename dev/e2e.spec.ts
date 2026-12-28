@@ -55,7 +55,7 @@ test('saves from both admin pages', async ({ page }) => {
 test('hides the settings from users who are not admins', async ({ page }) => {
   await logInToAdmin(page, customerUser)
   await page.goto('/admin')
-  await expect(page.locator('#nav-notifications')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'My notifications' })).toBeVisible()
   await expect(page.locator('#nav-global-notification-settings')).toHaveCount(0)
 
   await page.goto(settingsPath)
@@ -68,6 +68,7 @@ test('hides the settings from users who are not admins', async ({ page }) => {
   await page.context().clearCookies()
   await logInToAdmin(page, devUser)
   await page.goto('/admin')
-  await expect(page.locator('#nav-notifications')).toBeVisible()
-  await expect(page.locator('#nav-global-notification-settings')).toBeVisible()
+  await expect(page.locator('#nav-group-Settings #nav-global-notification-settings')).toBeVisible()
+  await page.getByRole('link', { name: 'My notifications' }).click()
+  await expect(page.getByRole('heading', { name: 'My notifications' })).toBeVisible()
 })

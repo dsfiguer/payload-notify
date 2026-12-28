@@ -61,7 +61,7 @@ Plugin options:
 | `channels` | `Channel[]` | `[email()]` | The ways to deliver | At least one, unique keys |
 | `userCollections` | `string[]` | every collection with `auth` | Whose users can receive notifications | Existing auth collections |
 | `adminRoute` | `string` | `'/notifications'` | Admin path of the user's own preferences page | Starts with `/` |
-| `adminGroup` | `string` | `'Notifications'` | Label of the nav group that holds both notification pages | Non-empty |
+| `adminGroup` | `string` | `'Settings'` | Nav group of the Notification settings page | Non-empty |
 | `queue` | `string` | `'default'` | Payload jobs queue that carries the sends | Non-empty |
 | `retries` | `number` | `3` | Extra attempts after a temporary failure, exponential, from 30 seconds | Integer >= 0 |
 | `disabled` | `boolean` | `false` | See behaviour | Boolean |
@@ -110,7 +110,8 @@ Unknown keys are rejected at every level, with a "Did you mean" hint when one is
 - `afterChange` and `afterDelete` hooks on each collection a notification names. `afterDelete` on user collections removes the user's preferences rows. Where a notification uses `deleted`, a `beforeDelete` hook keeps the document for `afterDelete`.
 - Two job tasks, `notifyDispatch` and `notifySend`.
 - An admin view at `adminRoute`, for users who can open the admin.
-- One nav group, labelled `adminGroup`, after Payload's own groups. It holds "Notifications" for users in `userCollections` and "Notification settings" for admins. Payload's groups cannot hold a link to a custom view, so the settings global has `admin.group: false`, which also removes its dashboard card.
+- "Notification settings" is a global in the `adminGroup` nav group, merged with other entries of that group, with a dashboard card.
+- A bell in the admin header (`admin.components.actions`) opens "My notifications", for users in `userCollections`. It is not in the sidebar: Payload's nav groups cannot hold a link to a custom view.
 - Endpoints `GET` and `PATCH /api/notify/preferences`.
 - `jobs.access.run` set to "any logged-in user", only when the host has not set it. Payload 3.49 leaves that endpoint open to anyone.
 - API access to the `payload-jobs` collection closed, as Payload 3.96 does itself. At 3.49 any logged-in user could read queued messages and create jobs. Where Payload leaves reading open, it stays open for jobs that are not this plugin's, because the schedule-publish drawer needs it. The host's `jobs.jobsCollectionOverrides` runs after this and can change it.
@@ -218,7 +219,7 @@ Notification settings, on save:
 - `"<key>": "always" needs a channel that is on by default.`
 
 ## 5. Payload floor
-`>=3.49.0 <4`. Job tasks, `payload.jobs.queue` with `req`, custom views and `afterNavLinks` all exist at 3.49.0 (payload-researcher, 2026-12-15).
+`>=3.49.0 <4`. Job tasks, `payload.jobs.queue` with `req`, custom views and header `actions` all exist at 3.49.0 (payload-researcher, 2026-12-15).
 
 ## 6. Schema
 One collection, one global, and the `payload-jobs` collection if the host has no jobs yet. `HAS_DATABASE` on.

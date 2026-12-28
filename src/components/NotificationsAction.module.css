@@ -1,0 +1,8 @@
+.action {
+  align-items: center;
+  color: var(--theme-text);
+  display: flex;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
