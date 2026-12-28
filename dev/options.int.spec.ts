@@ -319,3 +319,9 @@ test('puts the settings in the Settings nav group and the preferences in the hea
     },
   ])
 })
+
+test('names the settings page Notifications, since its nav group already says Settings', () => {
+  const settings = register({}).globals?.find(({ slug }) => slug === 'notification-settings')
+
+  expect(settings?.label).toBe('Notifications')
+})

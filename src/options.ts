@@ -33,7 +33,7 @@ export { optionError } from './errors.js'
 
 export type PayloadNotifyOptions = {
   /**
-   * Nav group of the Notification settings page. Default: `'Settings'`.
+   * Nav group of the admins’ Notifications page. Default: `'Settings'`.
    */
   adminGroup?: string
   /**

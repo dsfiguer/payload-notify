@@ -91,6 +91,6 @@ export const settingsGlobal = (options: ResolvedPayloadNotifyOptions): GlobalCon
         validate: validatePolicy(options),
       },
     ],
-    label: 'Notification settings',
+    label: 'Notifications',
   }
 }

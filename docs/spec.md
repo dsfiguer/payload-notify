@@ -61,7 +61,7 @@ Plugin options:
 | `channels` | `Channel[]` | `[email()]` | The ways to deliver | At least one, unique keys |
 | `userCollections` | `string[]` | every collection with `auth` | Whose users can receive notifications | Existing auth collections |
 | `adminRoute` | `string` | `'/notifications'` | Admin path of the user's own preferences page | Starts with `/` |
-| `adminGroup` | `string` | `'Settings'` | Nav group of the Notification settings page | Non-empty |
+| `adminGroup` | `string` | `'Settings'` | Nav group of the admins’ Notifications page | Non-empty |
 | `queue` | `string` | `'default'` | Payload jobs queue that carries the sends | Non-empty |
 | `retries` | `number` | `3` | Extra attempts after a temporary failure, exponential, from 30 seconds | Integer >= 0 |
 | `disabled` | `boolean` | `false` | See behaviour | Boolean |
@@ -104,13 +104,13 @@ Unknown keys are rejected at every level, with a "Did you mean" hint when one is
 ## 3. Behaviour
 
 ### What it adds
-- Global `notification-settings` ("Notification settings"): one JSON field with the policy per notification. Read and update: `isAdmin` only.
+- Global `notification-settings` ("Notifications"): one JSON field with the policy per notification. Read and update: `isAdmin` only.
 - Collection `notification-preferences`: the newest row of a user holds their choices. Each row has a user key, a polymorphic `user` relationship, one JSON field of choices, a `revision` number and a unique `revisionKey`. Hidden, and closed to REST and GraphQL. A save adds the next revision and deletes the older rows. Payload has no conditional update, so this is what keeps two saves at once from losing one.
 - Both use JSON, so adding a notification or channel never needs a migration. Installing the plugin does.
 - `afterChange` and `afterDelete` hooks on each collection a notification names. `afterDelete` on user collections removes the user's preferences rows. Where a notification uses `deleted`, a `beforeDelete` hook keeps the document for `afterDelete`.
 - Two job tasks, `notifyDispatch` and `notifySend`.
 - An admin view at `adminRoute`, for users who can open the admin.
-- "Notification settings" is a global in the `adminGroup` nav group, merged with other entries of that group, with a dashboard card.
+- "Notifications" (the settings) is a global in the `adminGroup` nav group, merged with other entries of that group, with a dashboard card.
 - A bell in the admin header (`admin.components.actions`) opens "My notifications", for users in `userCollections`. It is not in the sidebar: Payload's nav groups cannot hold a link to a custom view.
 - Endpoints `GET` and `PATCH /api/notify/preferences`.
 - `jobs.access.run` set to "any logged-in user", only when the host has not set it. Payload 3.49 leaves that endpoint open to anyone.
@@ -213,7 +213,7 @@ Preferences API, 400 with `{ errors: [{ message }] }`:
 - `"<key>" must be an object like { email: true }.`
 - `Send a JSON object like { "orderPaid": { "whatsapp": true } }.`
 
-Notification settings, on save:
+Notifications settings page, on save:
 - `Unknown notification "<key>". Known: <list>.`
 - `"<key>": received <value>. Use "off", "choice", "always".`
 - `"<key>": "always" needs a channel that is on by default.`
@@ -226,7 +226,7 @@ One collection, one global, and the `payload-jobs` collection if the host has no
 
 ## 7. Admin UI
 - **Notifications** (`adminRoute`): the user's own choices. One row per notification, one switch per channel, one Save button. Locked switches say "Always on". A channel without an address is disabled and says why.
-- **Notification settings** (global): for admins. One row per notification with Off, User's choice, Always on. Saving one row also saves the others as shown, so a stored "Always on" that the code no longer allows does not block the save.
+- **Notifications** (global): for admins. One row per notification with Off, User's choice, Always on. Saving one row also saves the others as shown, so a stored "Always on" that the code no longer allows does not block the save.
 `HAS_ADMIN_UI` on.
 
 ## 8. Outside services
