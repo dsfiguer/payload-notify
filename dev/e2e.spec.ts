@@ -72,3 +72,20 @@ test('hides the settings from users who are not admins', async ({ page }) => {
   await page.getByRole('link', { name: 'My notifications' }).click()
   await expect(page.getByRole('heading', { name: 'My notifications' })).toBeVisible()
 })
+
+test('hides the content language menu on its own pages, where nothing is translated', async ({
+  page,
+}) => {
+  const languageMenu = page.locator('.app-header__localizer')
+  await logInToAdmin(page, devUser)
+  await page.goto('/admin/collections/posts')
+  await expect(languageMenu).toBeVisible()
+
+  await page.goto(settingsPath)
+  await expect(policyRow(page, 'New post')).toBeVisible()
+  await expect(languageMenu).toBeHidden()
+
+  await page.goto(preferencesPath)
+  await expect(page.getByRole('heading', { name: 'My notifications' })).toBeVisible()
+  await expect(languageMenu).toBeHidden()
+})

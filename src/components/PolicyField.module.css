@@ -51,3 +51,9 @@
   color: var(--theme-error-500);
   margin: calc(var(--base) / 2) 0 0;
 }
+
+/* Nothing here is translated, so Payload's content language menu would do nothing. The menu is outside this page's content, hence :has(). */
+body:has(.wrapper) :global(.app-header__localizer),
+body:has(.wrapper) :global(.app-header__localizer-spacing) {
+  display: none;
+}

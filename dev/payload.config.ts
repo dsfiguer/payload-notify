@@ -162,6 +162,7 @@ export default buildConfig({
   editor: lexicalEditor(),
   email: process.env.PPW_MAILPIT === '1' ? mailpitAdapter() : testEmailAdapter,
   jobs: process.env.NODE_ENV === 'test' ? {} : { autoRun: [{ cron: '*/5 * * * * *', limit: 20 }] },
+  localization: { defaultLocale: 'en', locales: ['en', 'es'] },
   onInit: async (payload) => {
     await seed(payload)
   },

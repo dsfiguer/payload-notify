@@ -2,3 +2,9 @@
   margin: 0;
   padding-block: calc(var(--base) / 4) var(--base);
 }
+
+/* Nothing here is translated, so Payload's content language menu would do nothing. The menu is outside this page's content, hence :has(). */
+body:has(.title) :global(.app-header__localizer),
+body:has(.title) :global(.app-header__localizer-spacing) {
+  display: none;
+}

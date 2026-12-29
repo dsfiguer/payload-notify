@@ -227,6 +227,9 @@ One collection, one global, and the `payload-jobs` collection if the host has no
 ## 7. Admin UI
 - **Notifications** (`adminRoute`): the user's own choices. One row per notification, one switch per channel, one Save button. Locked switches say "Always on". A channel without an address is disabled and says why.
 - **Notifications** (global): for admins. One row per notification with Off, User's choice, Always on. Saving one row also saves the others as shown, so a stored "Always on" that the code no longer allows does not block the save.
+
+Both pages hide Payload's content language menu, because nothing on them is translated.
+
 `HAS_ADMIN_UI` on.
 
 ## 8. Outside services
