@@ -63,9 +63,9 @@ Peer range: `payload >=3.49.0 <4`.
 | ------------------------------ | ----------------------- | ------------------------ |
 | 3.49.0                         | SQLite                  | CI, with a fresh install |
 | 3.65.0, 3.73.0, 3.83.0, 3.90.0 | SQLite                  | CI                       |
-| 3.96.0                         | SQLite                  | CI, with a fresh install |
-| 3.96.0                         | MongoDB 8 (replica set) | CI                       |
-| 3.96.0                         | PostgreSQL 17           | CI                       |
+| 3.97.0                         | SQLite                  | CI, with a fresh install |
+| 3.97.0                         | MongoDB 8 (replica set) | CI                       |
+| 3.97.0                         | PostgreSQL 17           | CI                       |
 
 Payload 4 is not supported.
 

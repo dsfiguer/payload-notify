@@ -13,7 +13,7 @@ body:
     id: payload-version
     attributes:
       label: Payload version
-      placeholder: 3.96.0
+      placeholder: 3.97.0
     validations:
       required: true
   - type: dropdown
